@@ -12,6 +12,15 @@ export const apiAuth = {
     return data;
   },
 
+  // specs/auth/spec-v2.md: devolve um par de tokens novo para a sessão atual.
+  alterarSenha: async (senhaAtual: string, novaSenha: string) => {
+    const { data } = await api.put<{ data: { token: string; refreshToken: string; expiresIn: number } }>(
+      "/auth/senha",
+      { senhaAtual, novaSenha },
+    );
+    return data.data;
+  },
+
   logout: async (refreshToken: string) => {
     await api.post("/auth/logout", { refreshToken });
   },

@@ -9,4 +9,5 @@ export function registerAuthRoutes(app: FastifyInstance, controller: AuthControl
     controller.refresh(req, rep),
   )
   app.post('/api/v1/auth/logout', (req, rep) => controller.logout(req, rep))
+  app.put('/api/v1/auth/senha', (req, rep) => controller.alterarSenha(req, rep))
 }

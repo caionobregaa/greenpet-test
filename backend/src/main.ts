@@ -9,6 +9,7 @@ import { JwtService } from './modules/auth/infrastructure/services/jwt.service.j
 import { LoginUseCase } from './modules/auth/application/use-cases/login.use-case.js'
 import { RefreshTokenUseCase } from './modules/auth/application/use-cases/refresh-token.use-case.js'
 import { LogoutUseCase } from './modules/auth/application/use-cases/logout.use-case.js'
+import { AlterarSenhaUseCase } from './modules/auth/application/use-cases/alterar-senha.use-case.js'
 import { AuthController } from './modules/auth/infrastructure/http/auth.controller.js'
 import { registerAuthRoutes } from './modules/auth/infrastructure/http/auth.routes.js'
 
@@ -58,7 +59,8 @@ async function bootstrap(): Promise<void> {
   const loginUC = new LoginUseCase(userRepo, refreshRepo, jwtService, env.JWT_EXPIRES_IN, env.REFRESH_TOKEN_EXPIRES_IN)
   const refreshUC = new RefreshTokenUseCase(userRepo, refreshRepo, jwtService, env.JWT_EXPIRES_IN, env.REFRESH_TOKEN_EXPIRES_IN)
   const logoutUC = new LogoutUseCase(refreshRepo)
-  const authCtrl = new AuthController(loginUC, refreshUC, logoutUC)
+  const alterarSenhaUC = new AlterarSenhaUseCase(userRepo, refreshRepo, jwtService, env.JWT_EXPIRES_IN, env.REFRESH_TOKEN_EXPIRES_IN)
+  const authCtrl = new AuthController(loginUC, refreshUC, logoutUC, alterarSenhaUC)
   registerAuthRoutes(app, authCtrl)
 
   // Clientes

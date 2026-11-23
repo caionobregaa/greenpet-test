@@ -4,6 +4,7 @@ import { LogOut, Menu } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
 import { formatDate } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
+import { TrocarSenhaDialog } from "./trocar-senha-dialog";
 
 interface AppTopbarProps {
   title: string;
@@ -53,6 +54,8 @@ export function AppTopbar({ title, subtitle, onMenuToggle }: AppTopbarProps) {
             </div>
           </div>
         )}
+
+        <TrocarSenhaDialog />
 
         <Button
           variant="ghost"

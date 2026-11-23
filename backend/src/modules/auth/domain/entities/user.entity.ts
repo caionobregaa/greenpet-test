@@ -54,6 +54,10 @@ export class User extends AggregateRoot<UserProps> {
     }
   }
 
+  alterarSenha(novoHash: string): void {
+    this.props.senhaHash = novoHash
+  }
+
   resetLoginAttempts(): void {
     this.props.loginAttempts = 0
     this.props.lockedUntil = undefined

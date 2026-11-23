@@ -84,6 +84,9 @@ describe("PromocaoDialog", () => {
   it("avisa preço abaixo do custo, mas deixa salvar", async () => {
     const user = userEvent.setup();
     comQuery(<PromocaoDialog open onOpenChange={vi.fn()} />);
+    // Início fixo: com o início padrão (hoje), o fim fixo 17/11/2026 já ficou para trás.
+    await user.clear(screen.getByLabelText("Início *"));
+    await user.type(screen.getByLabelText("Início *"), "2026-11-10");
     await preencher(user, "9990");
     expect(screen.getByRole("status")).toHaveTextContent("abaixo do custo");
     expect(screen.getByRole("button", { name: "Salvar promoção" })).toBeEnabled();
