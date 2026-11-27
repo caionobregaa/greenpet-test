@@ -107,6 +107,21 @@ export function useRegistrarPagamento() {
   });
 }
 
+export function useDefinirCustoItem() {
+  const invalidar = useInvalidarPagamento();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, itemId, custoUnitario }: { id: string; itemId: string; custoUnitario: number | null }) =>
+      apiVendas.definirCustoItem(id, itemId, custoUnitario),
+    onSuccess: (_data, vars) => {
+      invalidar(vars.id);
+      qc.invalidateQueries({ queryKey: ["vendas-sem-custo"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-operacional"] });
+    },
+  });
+}
+
 export function useRemoverPagamento() {
   const invalidar = useInvalidarPagamento();
   return useMutation({

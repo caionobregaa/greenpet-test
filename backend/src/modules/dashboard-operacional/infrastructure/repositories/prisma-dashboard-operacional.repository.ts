@@ -37,7 +37,7 @@ export class PrismaDashboardOperacionalRepository {
       JOIN clientes c ON c.id = v."clienteId"
       LEFT JOIN (
         SELECT vi."vendaId",
-               SUM(vi.qtd * COALESCE(CAST(p."valorCusto" AS DOUBLE PRECISION), 0)) AS custo
+               SUM(vi.qtd * COALESCE(CAST(vi."custoUnitario" AS DOUBLE PRECISION), CAST(p."valorCusto" AS DOUBLE PRECISION), 0)) AS custo
         FROM venda_itens vi
         LEFT JOIN produtos p ON p.id = vi."produtoId"
         GROUP BY vi."vendaId"

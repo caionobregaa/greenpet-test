@@ -66,6 +66,12 @@ export const apiVendas = {
     return data.data;
   },
 
+  // specs/vendas/spec-v8.md: custo só neste pedido; null volta ao custo da aba Produtos.
+  definirCustoItem: async (id: string, itemId: string, custoUnitario: number | null): Promise<Venda> => {
+    const { data } = await api.patch<ApiResponse<Venda>>(`/vendas/${id}/itens/${itemId}/custo`, { custoUnitario });
+    return data.data;
+  },
+
   semCusto: async (): Promise<VendaSemCusto[]> => {
     const { data } = await api.get<{ data: VendaSemCusto[] }>("/vendas/sem-custo");
     return data.data;

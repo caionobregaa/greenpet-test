@@ -9,7 +9,8 @@ import { DeleteVendaUseCase } from '../../application/use-cases/delete-venda.use
 import { UpdateVendaUseCase } from '../../application/use-cases/update-venda.use-case.js'
 import { RegistrarPagamentoVendaUseCase } from '../../application/use-cases/registrar-pagamento-venda.use-case.js'
 import { RemoverPagamentoVendaUseCase } from '../../application/use-cases/remover-pagamento-venda.use-case.js'
-import { CreateVendaSchema, UpdateVendaSchema, ListVendasQuerySchema, RegistrarPagamentoSchema } from './vendas.schema.js'
+import { DefinirCustoItemUseCase } from '../../application/use-cases/definir-custo-item.use-case.js'
+import { CreateVendaSchema, UpdateVendaSchema, ListVendasQuerySchema, RegistrarPagamentoSchema, DefinirCustoItemSchema } from './vendas.schema.js'
 import { ValidationError } from '@/shared/errors/validation.error.js'
 import { avisosEstoqueDaVenda } from '@/modules/estoque/infrastructure/movimentacao-estoque.js'
 import type { Venda } from '../../domain/entities/venda.entity.js'
@@ -49,6 +50,7 @@ export function registerVendasRoutes(app: FastifyInstance, prisma: PrismaClient)
   const updateUC = new UpdateVendaUseCase(vendaRepo)
   const registrarPagamentoUC = new RegistrarPagamentoVendaUseCase(vendaRepo)
   const removerPagamentoUC = new RemoverPagamentoVendaUseCase(vendaRepo)
+  const definirCustoUC = new DefinirCustoItemUseCase(vendaRepo)
 
   async function nomes(id: string) {
     const row = await prisma.venda.findUnique({
@@ -131,6 +133,7 @@ export function registerVendasRoutes(app: FastifyInstance, prisma: PrismaClient)
       WHERE v.data >= ${noventa}
         AND vi."produtoId" IS NOT NULL
         AND vi.brinde = false
+        AND vi."custoUnitario" IS NULL
         AND (p."valorCusto" IS NULL OR CAST(p."valorCusto" AS DOUBLE PRECISION) = 0)
       ORDER BY v.data DESC
       LIMIT 100
@@ -181,27 +184,40 @@ export function registerVendasRoutes(app: FastifyInstance, prisma: PrismaClient)
     rep.status(201).send({ data: { ...toResponse(venda), avisosEstoque } })
   })
 
+  /**
+   * Detalhe da venda com o custo de cada item: o custo do pedido, se houver; senão o da aba
+   * Produtos (specs/vendas/spec-v8.md). O lucro estimado usa esse custo.
+   */
+  async function detalhe(venda: Venda) {
+    const [nomesVenda, produtos] = await Promise.all([
+      nomes(venda.id),
+      prisma.produto.findMany({
+        where: { id: { in: venda.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])) } },
+        select: { id: true, valorCusto: true },
+      }),
+    ])
+    const custoDoProduto = new Map(produtos.map((p) => [p.id, p.valorCusto == null ? null : Number(p.valorCusto)]))
+    const itens = venda.itens.map((i) => ({
+      ...i,
+      custoUnitario: i.custoUnitario ?? null,
+      custoProduto: i.produtoId ? (custoDoProduto.get(i.produtoId) ?? null) : null,
+    }))
+    const custoTotal = itens.reduce((s, i) => s + i.qtd * (i.custoUnitario ?? i.custoProduto ?? 0), 0)
+    const lucroBruto = Math.round((venda.total - custoTotal) * 100) / 100
+    return { ...toResponse(venda, { ...nomesVenda, lucroBruto }), itens }
+  }
+
   app.get('/api/v1/vendas/:id', async (req, rep) => {
     const { id } = req.params as { id: string }
-    const venda = await getUC.execute({ id })
-    const [row, custoResult] = await Promise.all([
-      prisma.venda.findUnique({
-        where: { id },
-        select: {
-          cliente: { select: { nome: true } },
-          animal: { select: { nome: true } },
-        },
-      }),
-      prisma.$queryRaw<Array<{ custo: string }>>`
-        SELECT COALESCE(SUM(vi.qtd * COALESCE(CAST(p."valorCusto" AS DOUBLE PRECISION), 0)), 0)::text AS custo
-        FROM venda_itens vi
-        LEFT JOIN produtos p ON p.id = vi."produtoId"
-        WHERE vi."vendaId" = ${id}
-      `,
-    ])
-    const custoTotal = Number(custoResult[0]?.custo ?? 0)
-    const lucroBruto = Math.round((venda.total - custoTotal) * 100) / 100
-    rep.send({ data: toResponse(venda, { clienteNome: row?.cliente?.nome, animalNome: row?.animal?.nome, lucroBruto }) })
+    rep.send({ data: await detalhe(await getUC.execute({ id })) })
+  })
+
+  app.patch('/api/v1/vendas/:id/itens/:itemId/custo', async (req, rep) => {
+    const { id, itemId } = req.params as { id: string; itemId: string }
+    const body = DefinirCustoItemSchema.safeParse(req.body)
+    if (!body.success) throw new ValidationError('VALIDATION_ERROR', body.error.issues[0].message)
+    const venda = await definirCustoUC.execute({ vendaId: id, itemId, custoUnitario: body.data.custoUnitario })
+    rep.send({ data: await detalhe(venda) })
   })
 
   app.patch('/api/v1/vendas/:id', async (req, rep) => {

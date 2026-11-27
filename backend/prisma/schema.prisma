@@ -190,6 +190,8 @@ model VendaItem {
   // Quanto este item realmente tirou do estoque. Vazio = venda antiga ainda sem baixa,
   // pendente da correção retroativa (specs/estoque/spec-v2.md)
   qtdBaixada    Int?
+  // Custo do produto só neste pedido. Vazio = usa o custo da aba Produtos (specs/vendas/spec-v8.md)
+  custoUnitario Decimal? @db.Decimal(10, 2)
 
   @@map("venda_itens")
 }

@@ -16,6 +16,8 @@ export interface VendaItemData {
   consumoDiario?: number
   recompraData?: Date
   brinde?: boolean
+  /** Custo do produto só neste pedido (specs/vendas/spec-v8.md). */
+  custoUnitario?: number
 }
 
 export interface VendaItemReadOnly {
@@ -30,6 +32,7 @@ export interface VendaItemReadOnly {
   consumoDiario?: number
   recompraData?: Date
   brinde: boolean
+  custoUnitario?: number
 }
 
 /** Recebimento posterior de parte do valor em aberto (specs/vendas/spec-v6.md). */
@@ -105,6 +108,7 @@ export class Venda extends AggregateRoot<VendaProps> {
         consumoDiario: item.consumoDiario,
         recompraData: item.recompraData,
         brinde,
+        custoUnitario: Venda.custoValido(item.custoUnitario),
       }
     })
 
@@ -189,6 +193,25 @@ export class Venda extends AggregateRoot<VendaProps> {
     const antes = this.props.pagamentos.length
     this.props.pagamentos = this.props.pagamentos.filter((p) => p.id !== pagamentoId)
     return this.props.pagamentos.length < antes
+  }
+
+  /**
+   * Custo do produto só neste item (specs/vendas/spec-v8.md); null volta ao custo da aba Produtos.
+   * Retorna false se o item não existe nesta venda.
+   */
+  definirCustoItem(itemId: string, custoUnitario: number | null): boolean {
+    const item = this.props.itens.find((i) => i.id === itemId)
+    if (!item) return false
+    item.custoUnitario = Venda.custoValido(custoUnitario ?? undefined)
+    return true
+  }
+
+  private static custoValido(custo: number | undefined): number | undefined {
+    if (custo === undefined) return undefined
+    if (!(custo >= 0)) {
+      throw new ValidationError('VALIDATION_ERROR', 'O custo não pode ser negativo')
+    }
+    return centavos(custo)
   }
 
   private static novoPagamento(p: { id?: string; valor: number; data: Date; formaPag: string; obs?: string }): VendaPagamento {

@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { ReciboPrint } from "@/components/vendas/recibo-print";
 import { PagamentosVenda } from "@/components/vendas/pagamentos-venda";
+import { CustoItem } from "@/components/vendas/custo-item";
 import { formatDate, formatBRL } from "@/lib/utils/format";
 import { imprimirCupom } from "@/lib/utils/imprimir-cupom";
 
@@ -173,11 +174,12 @@ export default function VendaDetailPage({ params }: Props) {
         </div>
 
         {/* Column headers */}
-        <div className="hidden sm:grid grid-cols-[1fr_48px_120px_120px_36px] px-4 py-2 bg-muted/50 gap-3">
+        <div className="hidden sm:grid grid-cols-[1fr_48px_110px_110px_150px_36px] px-4 py-2 bg-muted/50 gap-3">
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Produto / Serviço</span>
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide text-center">Qtd</span>
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">Valor Unit.</span>
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">Total</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">Custo</span>
           <span></span>
         </div>
 
@@ -190,7 +192,7 @@ export default function VendaDetailPage({ params }: Props) {
             return (
               <div key={item.id}>
                 {/* Item row */}
-                <div className="flex sm:grid sm:grid-cols-[1fr_48px_120px_120px_36px] items-center px-4 py-3 gap-3">
+                <div className="flex sm:grid sm:grid-cols-[1fr_48px_110px_110px_150px_36px] items-center px-4 py-3 gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{item.nome}</p>
                     <p className="text-xs text-muted-foreground sm:hidden">
@@ -208,6 +210,7 @@ export default function VendaDetailPage({ params }: Props) {
                   <span className="hidden sm:block text-center text-muted-foreground text-sm">{item.qtd}</span>
                   <span className="hidden sm:block text-right font-mono text-muted-foreground text-sm">{formatBRL(item.valorUnitario)}</span>
                   <span className="hidden sm:block text-right font-mono font-semibold text-sm">{formatBRL(item.total)}</span>
+                  <CustoItem vendaId={venda.id} item={item} />
                   <Button
                     type="button"
                     variant={expanded ? "secondary" : "ghost"}

@@ -14,6 +14,10 @@ export interface VendaItem {
   consumoDiario?: number | null;
   recompraData?: string | null;
   brinde?: boolean;
+  /** Custo só neste pedido; null = usa o custo da aba Produtos (specs/vendas/spec-v8.md). Vem no detalhe. */
+  custoUnitario?: number | null;
+  /** Custo cadastrado na aba Produtos. Vem no detalhe. */
+  custoProduto?: number | null;
 }
 
 /** Recebimento posterior do valor em aberto (specs/vendas/spec-v6.md). */

@@ -50,3 +50,8 @@ export const ListVendasQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 })
+
+// specs/vendas/spec-v8.md: custo do produto só neste pedido; null volta ao custo da aba Produtos.
+export const DefinirCustoItemSchema = z.object({
+  custoUnitario: z.number().min(0, 'O custo não pode ser negativo').nullable(),
+})

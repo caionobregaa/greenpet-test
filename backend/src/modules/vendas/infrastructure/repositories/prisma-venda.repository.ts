@@ -66,6 +66,7 @@ export class PrismaVendaRepository implements IVendaRepository {
         recompraData: i.recompraData ?? null,
         brinde: i.brinde,
         qtdBaixada: baixa.get(i.id) ?? null,
+        custoUnitario: i.custoUnitario ?? null,
       })
 
       await tx.venda.upsert({
@@ -206,6 +207,7 @@ export class PrismaVendaRepository implements IVendaRepository {
       consumoDiario: number | null
       recompraData: Date | null
       brinde?: boolean
+      custoUnitario?: unknown
     }>
   }): Venda {
     return Venda.create({
@@ -238,6 +240,7 @@ export class PrismaVendaRepository implements IVendaRepository {
         consumoDiario: i.consumoDiario ?? undefined,
         recompraData: i.recompraData ?? undefined,
         brinde: i.brinde ?? false,
+        custoUnitario: i.custoUnitario == null ? undefined : Number(i.custoUnitario),
       })),
     })
   }
