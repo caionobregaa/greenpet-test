@@ -32,7 +32,8 @@ export class PrismaVendaRepository implements IVendaRepository {
         include: { itens: true, pagamentos: { orderBy: { data: 'asc' } } },
         skip: (params.page - 1) * params.limit,
         take: params.limit,
-        orderBy: { data: 'desc' },
+        // specs/vendas/spec-v7.md: o código desempata as vendas do mesmo dia; sem ele a ordem variava.
+        orderBy: [{ data: 'desc' }, { numero: 'desc' }],
       }),
       this.prisma.venda.count({ where }),
     ])
