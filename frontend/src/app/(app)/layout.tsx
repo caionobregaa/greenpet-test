@@ -17,6 +17,7 @@ const PAGE_TITLES: Record<string, { title: string; subtitle?: string }> = {
   "/vendas/nova": { title: "Nova Venda", subtitle: "Registrar nova venda" },
   "/orcamentos": { title: "Orçamentos", subtitle: "Gerenciamento de orçamentos" },
   "/compras": { title: "Compras", subtitle: "Pedidos de compra" },
+  "/fornecedores": { title: "Fornecedores", subtitle: "Locais onde a loja compra" },
   "/recompra": { title: "Controle Recompra", subtitle: "Alertas de reposição de estoque" },
 };
 

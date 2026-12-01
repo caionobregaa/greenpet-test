@@ -27,6 +27,7 @@ describe("AppSidebar", () => {
     await userEvent.click(screen.getByRole("button", { name: /finanças/i }));
     expect(screen.getByRole("link", { name: /^bi$/i })).toHaveAttribute("href", "/bi");
     expect(screen.getByRole("link", { name: /despesas/i })).toHaveAttribute("href", "/compras");
+    expect(screen.getByRole("link", { name: /fornecedores/i })).toHaveAttribute("href", "/fornecedores");
   });
 
   it("continua renderizando os itens de navegação já existentes", () => {

@@ -21,12 +21,7 @@ import { ImageUpload } from "@/components/shared/image-upload";
 import { formatBRL } from "@/lib/utils/format";
 import { CATEGORIAS_PRODUTO, composeNomeRacao, ehRacao, extrairNomeBaseRacao } from "@/lib/utils/produtos";
 import type { Produto } from "@/lib/types/produto";
-import {
-  DISTRIBUIDORAS_PADRAO,
-  normalizarDistribuidora,
-  carregarDistribuidorasCustomizadas,
-  salvarDistribuidorasCustomizadas,
-} from "@/lib/utils/distribuidoras";
+import { chaveFornecedor, normalizarDistribuidora } from "@/lib/utils/distribuidoras";
 
 const CATEGORIAS = CATEGORIAS_PRODUTO;
 const ESPECIES = ["Cão", "Gato", "Cão e Gato"];
@@ -49,6 +44,8 @@ const PORTES = ["Mini e Pequeno", "Pequeno", "Médio", "Grande", "Gigante"];
 
 interface ProdutoFormProps {
   produto?: Produto;
+  /** Nomes dos fornecedores ativos (specs/produtos/spec-v12.md). */
+  fornecedores?: string[];
   onSubmit: (data: CreateProdutoInput & { imagemUrl?: string | null; estoqueInicial?: number; estoqueValidade?: string | null; estoqueLote?: string }) => void;
   onCancel: () => void;
   isLoading?: boolean;
@@ -145,7 +142,7 @@ function numeroOpcional(valor: unknown): number | null {
   return Number.isNaN(numero) ? null : numero;
 }
 
-export function ProdutoForm({ produto, onSubmit, onCancel, isLoading }: ProdutoFormProps) {
+export function ProdutoForm({ produto, fornecedores = [], onSubmit, onCancel, isLoading }: ProdutoFormProps) {
   const [estoqueInicial, setEstoqueInicial] = useState<number | "">("");
   const [estoqueValidade, setEstoqueValidade] = useState("");
   const [estoqueLote, setEstoqueLote] = useState("");
@@ -153,29 +150,6 @@ export function ProdutoForm({ produto, onSubmit, onCancel, isLoading }: ProdutoF
   const [nomeRacao, setNomeRacao] = useState(() =>
     produto && ehRacao(produto.categoria) ? extrairNomeBaseRacao(produto.nome) : "",
   );
-
-  // Load distributors from localStorage + defaults on mount
-  const [distribuidoras, setDistribuidoras] = useState<string[]>(() => {
-    const customizadas = carregarDistribuidorasCustomizadas();
-    const todas = [...new Set([...DISTRIBUIDORAS_PADRAO, ...customizadas])];
-    if (produto?.fornecedor && !todas.includes(produto.fornecedor)) {
-      todas.push(produto.fornecedor);
-    }
-    return todas;
-  });
-
-  // Reload from localStorage once hydrated (SSR safety)
-  const hydrated = useRef(false);
-  useEffect(() => {
-    if (hydrated.current) return;
-    hydrated.current = true;
-    const customizadas = carregarDistribuidorasCustomizadas();
-    if (customizadas.length === 0) return;
-    setDistribuidoras((prev) => {
-      const todas = [...new Set([...DISTRIBUIDORAS_PADRAO, ...customizadas, ...prev])];
-      return todas;
-    });
-  }, []);
 
   const {
     register,
@@ -292,18 +266,10 @@ export function ProdutoForm({ produto, onSubmit, onCancel, isLoading }: ProdutoF
     if (marcado) setValue("codigoBarras", "");
   }
 
-  // Variação de uma distribuidora oficial vira a oficial (specs/produtos/spec-v5.md)
-  function handleFornecedorChange(digitado: string): string {
-    const valor = normalizarDistribuidora(digitado);
-    if (valor && !distribuidoras.includes(valor)) {
-      const nova = [...distribuidoras, valor];
-      setDistribuidoras(nova);
-      // Persist only the custom ones (beyond the defaults)
-      const customizadas = nova.filter((d) => !DISTRIBUIDORAS_PADRAO.includes(d));
-      salvarDistribuidorasCustomizadas(customizadas);
-    }
-    setValue("fornecedor", valor);
-    return valor;
+  // Nome equivalente a um fornecedor da lista vira o da lista; um novo é cadastrado ao salvar o produto.
+  function nomeDoFornecedor(digitado: string): string {
+    const chave = chaveFornecedor(digitado);
+    return fornecedores.find((f) => chaveFornecedor(f) === chave) ?? normalizarDistribuidora(digitado);
   }
 
   function handleFormSubmit(data: CreateProdutoInput & { imagemUrl?: string | null }) {
@@ -502,7 +468,7 @@ export function ProdutoForm({ produto, onSubmit, onCancel, isLoading }: ProdutoF
           <Input id="marca" {...register("marca")} placeholder="Royal Canin, Pedigree..." />
         </div>
 
-        {/* Distribuidora com "+" e persistência em localStorage */}
+        {/* Fornecedores do cadastro, com "+" para um novo */}
         <Controller
           control={control}
           name="fornecedor"
@@ -510,8 +476,8 @@ export function ProdutoForm({ produto, onSubmit, onCancel, isLoading }: ProdutoF
             <ComboboxComAdicao
               label="Distribuidora / Fornecedor"
               value={field.value ?? ""}
-              onChange={(v) => { field.onChange(handleFornecedorChange(v)); }}
-              options={distribuidoras}
+              onChange={(v) => field.onChange(v && nomeDoFornecedor(v))}
+              options={fornecedores}
               placeholder="Selecione a distribuidora..."
               addLabel="Nome da nova distribuidora"
             />

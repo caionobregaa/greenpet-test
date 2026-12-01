@@ -1,7 +1,8 @@
-import type { PrismaClient } from '@prisma/client'
+import type { Prisma, PrismaClient } from '@prisma/client'
 import type { ICompraRepository } from '../../domain/repositories/compra.repository.interface.js'
 import { Compra, type CompraStatus } from '../../domain/entities/compra.entity.js'
 import { intervaloDoMes } from '@/shared/domain/mes.js'
+import { garantirFornecedor } from '@/modules/fornecedores/infrastructure/vinculo-fornecedor.js'
 
 export class PrismaCompraRepository implements ICompraRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -36,9 +37,19 @@ export class PrismaCompraRepository implements ICompraRepository {
   }
 
   async save(compra: Compra): Promise<void> {
-    const existing = await this.prisma.compra.findUnique({ where: { id: compra.id } })
+    await this.prisma.$transaction(async (tx) => {
+      // Nas outras categorias o campo é "Fonte / Referência", não um fornecedor.
+      if (compra.categoria === 'Produtos Pets') {
+        compra.vincularFornecedor(await garantirFornecedor(tx, compra.fornecedor))
+      }
+      await this.gravar(tx, compra)
+    })
+  }
+
+  private async gravar(tx: Prisma.TransactionClient, compra: Compra): Promise<void> {
+    const existing = await tx.compra.findUnique({ where: { id: compra.id } })
     if (existing) {
-      await this.prisma.compra.update({
+      await tx.compra.update({
         where: { id: compra.id },
         data: {
           fornecedor: compra.fornecedor,
@@ -53,7 +64,7 @@ export class PrismaCompraRepository implements ICompraRepository {
         },
       })
     } else {
-      await this.prisma.compra.create({
+      await tx.compra.create({
         data: {
           id: compra.id,
           fornecedor: compra.fornecedor,

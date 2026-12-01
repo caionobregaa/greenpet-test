@@ -32,6 +32,7 @@ export function useCreateCompra() {
     mutationFn: (input: CreateCompraInput) => apiCompras.create(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["compras"] });
+      qc.invalidateQueries({ queryKey: ["fornecedores"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
@@ -42,7 +43,10 @@ export function useUpdateCompra() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateCompraInput }) =>
       apiCompras.update(id, input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["compras"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["compras"] });
+      qc.invalidateQueries({ queryKey: ["fornecedores"] });
+    },
   });
 }
 
@@ -51,7 +55,10 @@ export function useUpdateCompraStatus() {
   return useMutation({
     mutationFn: ({ id, acao }: { id: string; acao: CompraAcao }) =>
       apiCompras.updateStatus(id, acao),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["compras"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["compras"] });
+      qc.invalidateQueries({ queryKey: ["fornecedores"] });
+    },
   });
 }
 
@@ -59,7 +66,10 @@ export function useDeleteCompra() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiCompras.delete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["compras"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["compras"] });
+      qc.invalidateQueries({ queryKey: ["fornecedores"] });
+    },
   });
 }
 

@@ -32,3 +32,24 @@ export function normalizarDistribuidora(nome: string): string {
   if (k.includes('dunort')) return 'DUNORTE'
   return ALIASES[k] ?? nome
 }
+
+const OFICIAIS = new Set([...Object.values(ALIASES), 'DUNORTE'])
+
+/** As 10 distribuidoras oficiais não podem ser renomeadas nem excluídas (specs/fornecedores/rules.md). */
+export function ehDistribuidoraOficial(nome: string): boolean {
+  return OFICIAIS.has(normalizarDistribuidora(nome))
+}
+
+/**
+ * Dois nomes são o mesmo fornecedor quando têm a mesma chave. Vazia = nome sem letra nem número.
+ * A migração 20261201120000_add_fornecedores repete esta regra em SQL.
+ */
+export function chaveFornecedor(nome: string): string {
+  return chave(normalizarDistribuidora(nome))
+}
+
+/** Nome vazio e "Produtos Pets" (gravado em despesa sem fornecedor) não são fornecedores. */
+export function nomeDeFornecedorValido(nome: string): boolean {
+  const k = chaveFornecedor(nome)
+  return k !== '' && k !== 'produtospets'
+}

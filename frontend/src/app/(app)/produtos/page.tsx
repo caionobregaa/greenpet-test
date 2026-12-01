@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Eye, EyeOff, X } from "lucide-react";
 import { useProdutos, useDeleteProduto } from "@/lib/hooks/use-produtos";
@@ -14,7 +14,7 @@ import { ProdutoDialog } from "@/components/produtos/produto-dialog";
 import { ProdutoInfoDialog } from "@/components/produtos/produto-info-dialog";
 import { formatBRL } from "@/lib/utils/format";
 import type { Produto } from "@/lib/types/produto";
-import { DISTRIBUIDORAS_PADRAO, todasAsDistribuidoras } from "@/lib/utils/distribuidoras";
+import { useNomesFornecedores } from "@/lib/hooks/use-fornecedores";
 import { CATEGORIAS_PRODUTO, ESPECIES_PRODUTO } from "@/lib/utils/produtos";
 import { FilterSelect } from "@/components/shared/filter-select";
 
@@ -25,12 +25,7 @@ export default function ProdutosPage() {
   const [fornecedor, setFornecedor] = useState("");
   const [ocultos, setOcultos]       = useState(false);
   const [page, setPage]             = useState(1);
-  const [fornecedoresLista, setFornecedoresLista] = useState<string[]>(DISTRIBUIDORAS_PADRAO);
-
-  // Load custom distributors from localStorage after hydration
-  useEffect(() => {
-    setFornecedoresLista(todasAsDistribuidoras());
-  }, []);
+  const fornecedoresLista = useNomesFornecedores();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProduto, setEditingProduto] = useState<Produto | undefined>();
   const [deleteId, setDeleteId]     = useState<string | null>(null);

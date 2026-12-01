@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CreateCompraSchema, UpdateCompraSchema, FORMAS_PAG, type CreateCompraInput, type UpdateCompraInput } from "@/lib/schemas/compra.schema";
 import { ItensTable } from "@/components/vendas/itens-table";
@@ -26,6 +26,7 @@ import { formatDate, formatBRL, todayISO } from "@/lib/utils/format";
 import { Loader2 } from "lucide-react";
 import { CATEGORIAS_DESPESA_PADRAO } from "@/lib/types/compra";
 import { mesAtual } from "@/lib/utils/mes";
+import { FornecedorCombobox } from "@/components/fornecedores/fornecedor-combobox";
 import { MesNavigator } from "@/components/compras/mes-navigator";
 
 // ── Categorias (localStorage persistence) ─────────────────────────────────────
@@ -245,8 +246,14 @@ function NovaDespesaDialog({
           {isProdutos ? (
             <>
               <div className="space-y-1.5">
-                <Label htmlFor="fornecedor">Fornecedor *</Label>
-                <Input {...register("fornecedor")} placeholder="Nome do fornecedor" />
+                <Label htmlFor="nova-despesa-fornecedor">Fornecedor *</Label>
+                <Controller
+                  control={control}
+                  name="fornecedor"
+                  render={({ field }) => (
+                    <FornecedorCombobox id="nova-despesa-fornecedor" value={field.value ?? ""} onChange={field.onChange} />
+                  )}
+                />
                 {errors.fornecedor && <p className="text-xs text-destructive">{errors.fornecedor.message}</p>}
               </div>
               <div className="space-y-1.5">
@@ -425,8 +432,14 @@ function EditarDespesaDialog({
             {isProdutos ? (
               <>
                 <div className="space-y-1.5">
-                  <Label>Fornecedor *</Label>
-                  <Input {...register("fornecedor")} placeholder="Nome do fornecedor" />
+                  <Label htmlFor="editar-despesa-fornecedor">Fornecedor *</Label>
+                  <Controller
+                    control={control}
+                    name="fornecedor"
+                    render={({ field }) => (
+                      <FornecedorCombobox id="editar-despesa-fornecedor" value={field.value ?? ""} onChange={field.onChange} />
+                    )}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Observações</Label>

@@ -27,6 +27,7 @@ export async function truncateAll(): Promise<void> {
     prismaTest.clienteSumidoMotivo.deleteMany(),
     prismaTest.recompraDismissal.deleteMany(),
     prismaTest.produto.deleteMany(),
+    prismaTest.fornecedor.deleteMany(),
     prismaTest.cliente.deleteMany(),
     prismaTest.refreshToken.deleteMany(),
     prismaTest.user.deleteMany(),

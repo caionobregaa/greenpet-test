@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProdutoForm } from "./produto-form";
 import { useCreateProduto, useUpdateProduto, useProduto } from "@/lib/hooks/use-produtos";
+import { useNomesFornecedores } from "@/lib/hooks/use-fornecedores";
 import { apiEstoque } from "@/lib/api/estoque";
 import type { Produto } from "@/lib/types/produto";
 import type { CreateProdutoInput } from "@/lib/schemas/produto.schema";
@@ -18,6 +19,7 @@ interface ProdutoDialogProps {
 export function ProdutoDialog({ open, onOpenChange, produto }: ProdutoDialogProps) {
   const create = useCreateProduto();
   const update = useUpdateProduto();
+  const fornecedores = useNomesFornecedores();
   const isLoading = create.isPending || update.isPending;
 
   // Always fetch fresh data when editing so stale list cache doesn't cause price reversion
@@ -79,6 +81,7 @@ export function ProdutoDialog({ open, onOpenChange, produto }: ProdutoDialogProp
           <ProdutoForm
             key={formProduto ? `${formProduto.id}-${formProduto.updatedAt}` : "new"}
             produto={formProduto}
+            fornecedores={fornecedores}
             onSubmit={onSubmit}
             onCancel={() => onOpenChange(false)}
             isLoading={isLoading}

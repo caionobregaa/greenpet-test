@@ -28,6 +28,7 @@ API RESTful para o sistema de gestão BEEZ PET (pet shop). Substitui o mock de d
 | Vendas | `/vendas` | [vendas/spec-v1.md](vendas/spec-v1.md) |
 | Orçamentos | `/orcamentos` | [orcamentos/spec-v1.md](orcamentos/spec-v1.md) |
 | Compras | `/compras` | [compras/spec-v1.md](compras/spec-v1.md) |
+| Fornecedores | `/fornecedores` | [fornecedores/spec-v1.md](fornecedores/spec-v1.md) |
 | Recompra | `/recompra` | [recompra/spec-v1.md](recompra/spec-v1.md) |
 | Dashboard | `/dashboard` | [dashboard/spec-v1.md](dashboard/spec-v1.md) |
 

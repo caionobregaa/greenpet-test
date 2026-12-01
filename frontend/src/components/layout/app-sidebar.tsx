@@ -23,6 +23,7 @@ import {
   Gauge,
   Wallet,
   Tag,
+  Truck,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
@@ -57,6 +58,7 @@ const NAV_ITEMS: NavEntry[] = [
       { href: "/bi", label: "BI", icon: Gauge },
       { href: "/curva-venda", label: "Curva de Venda", icon: TrendingUp },
       { href: "/compras", label: "Despesas", icon: Receipt },
+      { href: "/fornecedores", label: "Fornecedores", icon: Truck },
     ],
   },
   { href: "/clientes", label: "Clientes", icon: Users },

@@ -35,6 +35,7 @@ export function useCreateProduto() {
     mutationFn: (input: CreateProdutoInput) => apiProdutos.create(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["produtos"] });
+      qc.invalidateQueries({ queryKey: ["fornecedores"] });
       qc.invalidateQueries({ queryKey: ["estoque"] });
     },
   });
@@ -45,7 +46,10 @@ export function useUpdateProduto() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateProdutoInput }) =>
       apiProdutos.update(id, input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["produtos"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["produtos"] });
+      qc.invalidateQueries({ queryKey: ["fornecedores"] });
+    },
   });
 }
 
@@ -53,6 +57,9 @@ export function useDeleteProduto() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiProdutos.delete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["produtos"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["produtos"] });
+      qc.invalidateQueries({ queryKey: ["fornecedores"] });
+    },
   });
 }

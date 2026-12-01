@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { Plus, Trash2, Pencil, Package, AlertTriangle, Calendar, Search, X, Loader2, Stethoscope } from "lucide-react";
@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { formatBRL, formatDate } from "@/lib/utils/format";
 import { CATEGORIAS_PRODUTO, ESPECIES_PRODUTO } from "@/lib/utils/produtos";
 import { agruparEstoque } from "@/lib/utils/estoque";
-import { DISTRIBUIDORAS_PADRAO, todasAsDistribuidoras } from "@/lib/utils/distribuidoras";
+import { useNomesFornecedores } from "@/lib/hooks/use-fornecedores";
 import { FilterSelect } from "@/components/shared/filter-select";
 import type { EstoqueItem } from "@/lib/types/estoque";
 import type { Produto } from "@/lib/types/produto";
@@ -523,16 +523,11 @@ export default function EstoquePage() {
   const [categoria, setCategoria] = useState("");
   const [especie, setEspecie] = useState("");
   const [fornecedor, setFornecedor] = useState("");
-  const [fornecedoresLista, setFornecedoresLista] = useState<string[]>(DISTRIBUIDORAS_PADRAO);
+  const fornecedoresLista = useNomesFornecedores();
   const [novoOpen, setNovoOpen] = useState(false);
   const [editItem, setEditItem] = useState<EstoqueItem | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [addParaProduto, setAddParaProduto] = useState<{ id: string; nome: string; valorCusto: number; codigoBarras: string | null; semCodigoBarras: boolean } | undefined>();
-
-  // Distribuidoras customizadas ficam no localStorage — carregar após a hidratação.
-  useEffect(() => {
-    setFornecedoresLista(todasAsDistribuidoras());
-  }, []);
 
   // Carrega o estoque inteiro: a busca e os filtros rodam na tela, a cada tecla.
   const { data, isLoading } = useEstoque({ limit: 1000 });

@@ -3,6 +3,8 @@ import type { IProdutoRepository } from '../../domain/repositories/produto.repos
 import { Produto, SKU_PREFIXES } from '../../domain/entities/produto.entity.js'
 import { ValidationError } from '@/shared/errors/validation.error.js'
 import { parseTermosBusca } from './produto-busca.js'
+import { chaveFornecedor } from '@/shared/domain/distribuidoras.js'
+import { garantirFornecedor } from '@/modules/fornecedores/infrastructure/vinculo-fornecedor.js'
 
 export class PrismaProdutoRepository implements IProdutoRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -39,6 +41,7 @@ export class PrismaProdutoRepository implements IProdutoRepository {
   async findMany(params: { q?: string; categoria?: string; especie?: string; fornecedor?: string; marca?: string; ocultos?: boolean; page: number; limit: number }) {
     const skip = (params.page - 1) * params.limit
     const take = params.limit
+    const fornecedores = params.fornecedor ? await this.grafiasDoFornecedor(params.fornecedor) : undefined
 
     const termos = parseTermosBusca(params.q)
     if (termos.length > 0) {
@@ -49,7 +52,7 @@ export class PrismaProdutoRepository implements IProdutoRepository {
       if (params.categoria)  conditions.push(Prisma.sql`(categoria = ${params.categoria} OR ${params.categoria} = ANY("categoriasAdicionais"))`)
       if (params.ocultos !== undefined) conditions.push(Prisma.sql`"ocultarCatalogo" = ${params.ocultos}`)
       if (params.especie)    conditions.push(Prisma.sql`especie    = ${params.especie}`)
-      if (params.fornecedor) conditions.push(Prisma.sql`fornecedor = ${params.fornecedor}`)
+      if (fornecedores)      conditions.push(Prisma.sql`fornecedor = ANY(${fornecedores})`)
       if (params.marca)      conditions.push(Prisma.sql`marca      = ${params.marca}`)
       for (const termo of termos) {
         const qParam = `%${termo}%`
@@ -77,7 +80,7 @@ export class PrismaProdutoRepository implements IProdutoRepository {
       ...(params.categoria  ? { OR: [{ categoria: params.categoria }, { categoriasAdicionais: { has: params.categoria } }] } : {}),
       ...(params.ocultos !== undefined ? { ocultarCatalogo: params.ocultos } : {}),
       ...(params.especie    ? { especie:    params.especie }    : {}),
-      ...(params.fornecedor ? { fornecedor: params.fornecedor } : {}),
+      ...(fornecedores      ? { fornecedor: { in: fornecedores } } : {}),
       ...(params.marca      ? { marca:      params.marca }      : {}),
     }
     const [rows, total] = await this.prisma.$transaction([
@@ -87,7 +90,28 @@ export class PrismaProdutoRepository implements IProdutoRepository {
     return { produtos: rows.map((r) => this.toDomain(r)), total }
   }
 
+  /** Grafias gravadas que são o mesmo fornecedor (specs/produtos/spec-v12.md). */
+  private async grafiasDoFornecedor(nome: string): Promise<string[]> {
+    const linhas = await this.prisma.produto.findMany({
+      where: { deletedAt: null, fornecedor: { not: null } },
+      distinct: ['fornecedor'],
+      select: { fornecedor: true },
+    })
+    const chave = chaveFornecedor(nome)
+    return linhas.flatMap((l) => (l.fornecedor && chaveFornecedor(l.fornecedor) === chave ? [l.fornecedor] : []))
+  }
+
   async save(produto: Produto): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      // Excluir um produto não cria cadastro de fornecedor.
+      if (produto.fornecedor && !produto.deletedAt) {
+        produto.vincularFornecedor(await garantirFornecedor(tx, produto.fornecedor))
+      }
+      await this.gravar(tx, produto)
+    })
+  }
+
+  private async gravar(tx: Prisma.TransactionClient, produto: Produto): Promise<void> {
     const data = {
       nome: produto.nome,
       sku: produto.sku,
@@ -117,7 +141,7 @@ export class PrismaProdutoRepository implements IProdutoRepository {
       categoriasAdicionais: produto.categoriasAdicionais,
       deletedAt: produto.deletedAt ?? null,
     }
-    await this.prisma.produto.upsert({
+    await tx.produto.upsert({
       where: { id: produto.id },
       create: { id: produto.id, ...data },
       update: data,

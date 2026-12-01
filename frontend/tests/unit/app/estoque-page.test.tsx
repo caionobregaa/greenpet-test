@@ -18,6 +18,8 @@ vi.mock("@/lib/hooks/use-produtos", () => ({
   useUpdateProduto: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
 
+vi.mock("@/lib/hooks/use-fornecedores", () => ({ useNomesFornecedores: () => ["CENTRAL PEC", "MARKET"] }));
+
 function item(id: string, nome: string, fornecedor: string): EstoqueItem {
   return {
     id, produtoId: id, quantidade: 2, validade: null, lote: null, precoCompra: null, obs: null, createdAt: "", updatedAt: "",

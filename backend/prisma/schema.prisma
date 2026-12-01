@@ -278,6 +278,33 @@ model Compra {
   @@map("compras")
 }
 
+// ─────────────── FORNECEDORES ───────────────
+// Ligado a produtos e despesas "Produtos Pets" pelo nome equivalente, sem chave estrangeira
+// (specs/fornecedores/rules.md). "chave" é calculada por chaveFornecedor().
+
+model Fornecedor {
+  id          String   @id @default(uuid())
+  nome        String
+  chave       String   @unique
+  razaoSocial String?
+  cnpj        String?  @unique
+  contato     String?
+  telefone    String?
+  email       String?
+  site        String?
+  cep         String?
+  endereco    String?
+  bairro      String?
+  cidade      String?
+  uf          String?
+  obs         String?
+  ativo       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("fornecedores")
+}
+
 // ─────────────── PROMOÇÕES ───────────────
 // Campanhas com preço promocional por período (specs/promocoes/spec-v1.md).
 // A situação (agendada/ativa/encerrada) é calculada pela data; o valorVenda do

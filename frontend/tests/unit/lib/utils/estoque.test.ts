@@ -50,6 +50,11 @@ describe("agruparEstoque", () => {
     expect(grupos.map((g) => g.produto.nome)).toEqual(["Bravecto 500mg (10 a 20kg)"]);
   });
 
+  it("filtra por fornecedor equivalente (specs/produtos/spec-v12.md)", () => {
+    const itens = [lote("A", { fornecedor: "Zé Pet" }), lote("B", { fornecedor: "ZE-PET" }), lote("C", { fornecedor: null }), lote("D", { fornecedor: "Market" })];
+    expect(agruparEstoque(itens, { ...SEM_FILTRO, fornecedor: "zé pet" }).map((g) => g.produto.nome)).toEqual(["A", "B"]);
+  });
+
   it("combina busca com filtros de distribuidora, categoria e espécie", () => {
     const itens = [
       lote("Bravecto Cão", { fornecedor: "Market", especie: "Cão" }),

@@ -13,6 +13,8 @@ import { AlterarSenhaUseCase } from './modules/auth/application/use-cases/altera
 import { AuthController } from './modules/auth/infrastructure/http/auth.controller.js'
 import { registerAuthRoutes } from './modules/auth/infrastructure/http/auth.routes.js'
 
+import { registerFornecedoresRoutes } from './modules/fornecedores/infrastructure/http/fornecedores.routes.js'
+
 // Clientes
 import { PrismaClienteRepository } from './modules/clientes/infrastructure/repositories/prisma-cliente.repository.js'
 import { CreateClienteUseCase } from './modules/clientes/application/use-cases/create-cliente.use-case.js'
@@ -100,6 +102,7 @@ async function bootstrap(): Promise<void> {
   registerLembretesRoutes(app, prisma)
   registerCatalogoRoutes(app, prisma)
   registerPromocoesRoutes(app, prisma)
+  registerFornecedoresRoutes(app, prisma)
 
   await app.listen({ port: env.PORT, host: env.HOST })
   console.log(`🚀 BEEZ PET API rodando em http://${env.HOST}:${env.PORT}`)

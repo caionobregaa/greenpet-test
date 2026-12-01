@@ -100,6 +100,11 @@ export class Compra extends AggregateRoot<CompraProps> {
   get obs(): string | undefined { return this.props.obs }
   get itens(): CompraItemReadOnly[] { return this.props.itens }
 
+  /** Nome do cadastro de fornecedor equivalente (specs/fornecedores/rules.md). */
+  vincularFornecedor(nome: string): void {
+    this.props.fornecedor = nome
+  }
+
   assertEditavel(): void {
     if (this.props.status === 'confirmado' || this.props.status === 'recebido' || this.props.status === 'cancelado') {
       throw new ValidationError('CANNOT_EDIT', `Compra com status '${this.props.status}' não pode ser editada`)

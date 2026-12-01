@@ -169,6 +169,11 @@ export class Produto extends AggregateRoot<ProdutoProps> {
     this.props.deletedAt = new Date()
   }
 
+  /** Nome do cadastro de fornecedor equivalente (specs/fornecedores/rules.md). */
+  vincularFornecedor(nome: string): void {
+    this.props.fornecedor = nome
+  }
+
   update(fields: Partial<{
     nome: string
     categoria: string
