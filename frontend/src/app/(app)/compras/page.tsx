@@ -650,7 +650,7 @@ export default function DespesasPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl font-bold">Despesas</h1>
           <p className="text-sm text-muted-foreground">Controle de despesas da empresa</p>
@@ -687,25 +687,36 @@ export default function DespesasPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/50">
-                <th className="text-left px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Data</th>
-                <th className="text-left px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Categoria</th>
+                <th className="text-left px-3 sm:px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Data</th>
+                <th className="text-left px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide hidden sm:table-cell">Categoria</th>
                 <th className="text-left px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide hidden md:table-cell">Descrição / Fornecedor</th>
-                <th className="text-left px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Status</th>
-                <th className="text-right px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Total</th>
-                <th className="px-4 py-3 w-24"></th>
+                <th className="text-left px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide hidden sm:table-cell">Status</th>
+                <th className="text-right px-2 sm:px-4 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Total</th>
+                <th className="px-1 sm:px-4 py-3 sm:w-24"><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="border-t border-border">
-                  {Array.from({ length: 6 }).map((_, j) => <td key={j} className="px-4 py-3"><Skeleton className="h-4 w-full" /></td>)}
+                  {Array.from({ length: 6 }).map((_, j) => <td key={j} className={cn("px-4 py-3", (j === 1 || j === 3) && "hidden sm:table-cell", j === 2 && "hidden md:table-cell")}><Skeleton className="h-4 w-full" /></td>)}
                 </tr>
               )) : data?.data.length === 0 ? (
                 <tr><td colSpan={6}><EmptyState message="Nenhuma despesa neste mês" /></td></tr>
               ) : data?.data.map((c) => (
                 <tr key={`${c.id}-${c.parcela?.numero ?? 0}`} className="border-t border-border hover:bg-accent/30 transition-colors">
-                  <td className="px-4 py-3 text-muted-foreground">{formatDataCompra(c.parcela?.data ?? c.dataPedido)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 sm:px-4 py-3 text-muted-foreground">
+                    {formatDataCompra(c.parcela?.data ?? c.dataPedido)}
+                    <div className="sm:hidden mt-1.5 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold bg-accent text-foreground px-2 py-0.5 rounded-full">
+                          <Tag className="w-2.5 h-2.5" />{c.categoria}
+                        </span>
+                        <StatusPill status={c.status} />
+                      </div>
+                      <p className="text-xs text-foreground [overflow-wrap:anywhere] line-clamp-2">{c.descricaoSimples || c.fornecedor}</p>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 hidden sm:table-cell">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold bg-accent px-2 py-0.5 rounded-full">
                       <Tag className="w-2.5 h-2.5" />{c.categoria}
                     </span>
@@ -716,8 +727,8 @@ export default function DespesasPage() {
                       : <span className="font-medium text-foreground">{c.fornecedor}</span>
                     }
                   </td>
-                  <td className="px-4 py-3"><StatusPill status={c.status} /></td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 hidden sm:table-cell"><StatusPill status={c.status} /></td>
+                  <td className="px-2 sm:px-4 py-3 text-right align-top sm:align-middle whitespace-nowrap">
                     <span className="font-bold text-primary font-mono">{formatBRL(c.parcela?.valor ?? c.total)}</span>
                     {c.parcela && c.parcelas > 1 && (
                       <span className="block text-xs text-muted-foreground">
@@ -726,9 +737,9 @@ export default function DespesasPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1 justify-end">
-                      <Link href={`/compras/${c.id}`} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 w-8 p-0")}>
+                  <td className="px-1 sm:px-4 py-3 align-top sm:align-middle">
+                    <div className="flex flex-col sm:flex-row items-center gap-1 justify-end">
+                      <Link href={`/compras/${c.id}`} aria-label="Ver despesa" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 w-8 p-0")}>
                         <Eye className="w-3.5 h-3.5" />
                       </Link>
                       <Button variant="ghost" size="sm" aria-label="Editar despesa" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" onClick={() => setEditId(c.id)}>

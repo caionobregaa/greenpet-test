@@ -103,18 +103,28 @@ describe("ParcelamentoField", () => {
 describe("Lista de despesas", () => {
   it("mostra a data e o valor da parcela, a marca e o total da compra; 1x fica como antes", async () => {
     montar(<DespesasPage />);
-    const parcelada = (await screen.findByText("Loja")).closest("tr")!;
+    const parcelada = (await screen.findAllByText("Loja"))[0].closest("tr")!;
     expect(limpo(parcelada.textContent)).toContain("01/01/2027");
     expect(limpo(parcelada.textContent)).toContain("R$ 33,33Parcela 2/3Total R$ 100,00");
-    const avista = screen.getByText("À vista").closest("tr")!;
+    const avista = screen.getAllByText("À vista")[0].closest("tr")!;
     expect(limpo(avista.textContent)).toContain("R$ 50,00");
     expect(avista.textContent).not.toContain("Parcela");
     expect(screen.getByText(/2 lançamentos/)).toBeInTheDocument();
   });
 
+  it("no celular, categoria, status e fornecedor ficam embaixo da data (specs/compras/spec-v5.md)", async () => {
+    montar(<DespesasPage />);
+    const linha = (await screen.findAllByText("Loja"))[0].closest("tr")!;
+    const data = linha.querySelector("td")!;
+    expect(data.textContent).toContain("01/01/2027");
+    const bloco = data.querySelector(".sm\\:hidden")!;
+    expect(limpo(bloco.textContent)).toBe("MarketingPendenteLoja");
+    expect(within(linha).getByRole("link", { name: "Ver despesa" })).toHaveAttribute("href", "/compras/c1");
+  });
+
   it("excluir avisa sobre todas as parcelas e apaga a despesa certa", async () => {
     const user = montar(<DespesasPage />);
-    const linha = (await screen.findByText("Loja")).closest("tr")!;
+    const linha = (await screen.findAllByText("Loja"))[0].closest("tr")!;
     await user.click(within(linha).getByRole("button", { name: "Excluir despesa" }));
     expect(screen.getByText(/Todas as 3 parcelas, de todos os meses/)).toBeInTheDocument();
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Excluir" }));
@@ -124,7 +134,7 @@ describe("Lista de despesas", () => {
 
 describe("Editar Despesa", () => {
   const abrir = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(within((await screen.findByText("Loja")).closest("tr")!).getByRole("button", { name: "Editar despesa" }));
+    await user.click(within((await screen.findAllByText("Loja"))[0].closest("tr")!).getByRole("button", { name: "Editar despesa" }));
     return screen.findByLabelText("Valor Total (R$) *");
   };
 
