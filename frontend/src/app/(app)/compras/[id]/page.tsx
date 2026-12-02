@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate, formatBRL, todayISO } from "@/lib/utils/format";
+import { avisoExclusao, descreverPagamento, formatDataCompra } from "@/lib/utils/parcelas";
 import { Loader2 } from "lucide-react";
 
 interface Props {
@@ -59,7 +60,7 @@ export default function CompraDetailPage({ params }: Props) {
         <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => router.back()}><ArrowLeft className="w-4 h-4" /></Button>
         <div className="flex-1">
           <h1 className="text-xl font-bold">Despesa — {compra.categoria ?? compra.fornecedor}</h1>
-          <p className="text-sm text-muted-foreground">{formatDate(compra.dataPedido)}</p>
+          <p className="text-sm text-muted-foreground">{formatDataCompra(compra.dataPedido)}</p>
         </div>
         <StatusPill status={compra.status} />
         <Button variant="outline" size="sm" className="text-destructive border-destructive hover:bg-destructive/10" onClick={() => setDeleteOpen(true)}>
@@ -97,8 +98,8 @@ export default function CompraDetailPage({ params }: Props) {
         {[
           ["Categoria", compra.categoria ?? "—"],
           ["Fornecedor / Fonte", compra.fornecedor],
-          ["Forma de Pagamento", compra.formaPag ?? "—"],
-          ["Data", formatDate(compra.dataPedido)],
+          ["Forma de Pagamento", descreverPagamento(compra.formaPag, compra.parcelas)],
+          ["Data", formatDataCompra(compra.dataPedido)],
           ["Recebimento", formatDate(compra.dataRecebimento)],
         ].map(([label, value]) => (
           <div key={label} className="bg-card rounded-xl border border-border p-4 shadow-sm">
@@ -107,6 +108,23 @@ export default function CompraDetailPage({ params }: Props) {
           </div>
         ))}
       </div>
+
+      {compra.parcelas > 1 && (
+        <section className="bg-card rounded-xl border border-border p-4 mb-6 shadow-sm">
+          <div className="flex items-baseline justify-between gap-3 mb-3">
+            <h2 className="text-sm font-semibold">Parcelas</h2>
+            <p className="text-sm text-muted-foreground">Total da compra: {formatBRL(compra.total)}</p>
+          </div>
+          <ol className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+            {compra.listaParcelas.map((p) => (
+              <li key={p.numero} className="flex justify-between gap-3 text-sm">
+                <span>{p.numero}/{compra.parcelas} · {formatDataCompra(p.data)}</span>
+                <span className="font-mono font-semibold">{formatBRL(p.valor)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {/* Descrição simples (categorias não-produtos) */}
       {compra.descricaoSimples && (
@@ -181,7 +199,7 @@ export default function CompraDetailPage({ params }: Props) {
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} title="Excluir despesa?" description="Esta ação não pode ser desfeita." onConfirm={handleDelete} loading={deleteCompra.isPending} />
+      <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} title="Excluir despesa?" description={avisoExclusao(compra.parcelas)} onConfirm={handleDelete} loading={deleteCompra.isPending} />
     </div>
   );
 }

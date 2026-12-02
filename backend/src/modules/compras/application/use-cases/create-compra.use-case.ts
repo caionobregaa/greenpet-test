@@ -6,6 +6,8 @@ export interface CreateCompraInput {
   dataPedido?: Date
   categoria?: string
   descricaoSimples?: string
+  formaPag?: string
+  parcelas?: number
   totalManual?: number
   obs?: string
   itens: CompraItemData[]

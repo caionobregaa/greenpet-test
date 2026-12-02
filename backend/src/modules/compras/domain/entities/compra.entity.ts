@@ -2,6 +2,7 @@ import { normalizarDistribuidora } from '@/shared/domain/distribuidoras.js'
 import { AggregateRoot } from '@/shared/domain/aggregate-root.base.js'
 import { Money } from '@/shared/domain/value-objects/money.vo.js'
 import { ValidationError } from '@/shared/errors/validation.error.js'
+import { CARTAO_CREDITO, calcularParcelas, validarParcelamento, type Parcela } from '../parcelas.js'
 
 export type CompraStatus = 'pendente' | 'confirmado' | 'recebido' | 'cancelado'
 
@@ -31,6 +32,7 @@ interface CompraProps {
   categoria: string
   descricaoSimples?: string
   formaPag?: string
+  parcelas: number
   status: CompraStatus
   total: Money
   obs?: string
@@ -51,6 +53,7 @@ export class Compra extends AggregateRoot<CompraProps> {
     categoria?: string
     descricaoSimples?: string
     formaPag?: string
+    parcelas?: number
     status?: CompraStatus
     obs?: string
     itens: CompraItemData[]
@@ -71,6 +74,8 @@ export class Compra extends AggregateRoot<CompraProps> {
       : (data.totalManual ?? 0)
 
     const categoria = data.categoria ?? 'Produtos Pets'
+    const parcelas = data.parcelas ?? 1
+    validarParcelamento(parcelas, data.formaPag, totalValue)
 
     return new Compra(
       {
@@ -80,6 +85,7 @@ export class Compra extends AggregateRoot<CompraProps> {
         categoria,
         descricaoSimples: data.descricaoSimples,
         formaPag: data.formaPag,
+        parcelas,
         status: data.status ?? 'pendente',
         total: Money.create(totalValue),
         obs: data.obs,
@@ -95,6 +101,8 @@ export class Compra extends AggregateRoot<CompraProps> {
   get categoria(): string { return this.props.categoria }
   get descricaoSimples(): string | undefined { return this.props.descricaoSimples }
   get formaPag(): string | undefined { return this.props.formaPag }
+  get parcelas(): number { return this.props.parcelas }
+  get listaParcelas(): Parcela[] { return calcularParcelas(this.total, this.dataPedido, this.parcelas) }
   get status(): CompraStatus { return this.props.status }
   get total(): number { return this.props.total.value }
   get obs(): string | undefined { return this.props.obs }
@@ -136,7 +144,7 @@ export class Compra extends AggregateRoot<CompraProps> {
     this.updatedAt = new Date()
   }
 
-  update(fields: { fornecedor?: string; obs?: string; dataPedido?: Date; categoria?: string; descricaoSimples?: string; formaPag?: string; totalManual?: number; itens?: CompraItemData[] }): void {
+  update(fields: { fornecedor?: string; obs?: string; dataPedido?: Date; categoria?: string; descricaoSimples?: string; formaPag?: string; parcelas?: number; totalManual?: number; itens?: CompraItemData[] }): void {
     this.assertEditavel()
     if (fields.fornecedor !== undefined) this.props.fornecedor = fields.fornecedor
     if (fields.obs !== undefined) this.props.obs = fields.obs
@@ -145,9 +153,7 @@ export class Compra extends AggregateRoot<CompraProps> {
     this.props.fornecedor = fornecedorDaCategoria(this.props.fornecedor, this.props.categoria)
     if (fields.descricaoSimples !== undefined) this.props.descricaoSimples = fields.descricaoSimples
     if (fields.formaPag !== undefined) this.props.formaPag = fields.formaPag
-    if (fields.totalManual !== undefined && (fields.itens === undefined || fields.itens.length === 0)) {
-      this.props.total = Money.create(fields.totalManual)
-    }
+    const tinhaItens = this.props.itens.length > 0
     if (fields.itens !== undefined) {
       this.props.itens = fields.itens.map((item) => ({
         id: item.id ?? crypto.randomUUID(),
@@ -158,8 +164,19 @@ export class Compra extends AggregateRoot<CompraProps> {
         valorUnitario: item.valorUnitario,
         total: Money.create(item.valorUnitario).multiply(item.qtd).value,
       }))
-      this.props.total = Money.create(this.props.itens.reduce((s, i) => s + i.total, 0))
     }
+    // Com itens, o total é a soma deles. Sem itens, vale o valor informado ou o que já estava gravado.
+    if (this.props.itens.length > 0) {
+      this.props.total = Money.create(this.props.itens.reduce((s, i) => s + i.total, 0))
+    } else if (fields.totalManual !== undefined) {
+      this.props.total = Money.create(fields.totalManual)
+    } else if (tinhaItens) {
+      this.props.total = Money.create(0)
+    }
+    // Trocar o cartão de crédito por outra forma volta a despesa para 1x.
+    const parcelas = fields.parcelas ?? (this.props.formaPag === CARTAO_CREDITO ? this.props.parcelas : 1)
+    validarParcelamento(parcelas, this.props.formaPag, this.total)
+    this.props.parcelas = parcelas
     this.updatedAt = new Date()
   }
 }

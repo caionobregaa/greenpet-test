@@ -268,14 +268,31 @@ model Compra {
   categoria        String       @default("Produtos Pets")
   descricaoSimples String?
   formaPag         String?
+  // Mais de 1 só no cartão de crédito (specs/compras/spec-v4.md)
+  parcelas         Int          @default(1)
   status           String       @default("pendente")
   total            Decimal      @db.Decimal(10, 2)
   obs              String?
   itens            CompraItem[]
+  listaParcelas    CompraParcela[]
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
   @@map("compras")
+}
+
+// Quanto da despesa pesa em cada mês. Toda despesa tem ao menos uma parcela; a soma é o total.
+model CompraParcela {
+  id       String   @id @default(uuid())
+  compraId String
+  compra   Compra   @relation(fields: [compraId], references: [id], onDelete: Cascade)
+  numero   Int
+  data     DateTime
+  valor    Decimal  @db.Decimal(10, 2)
+
+  @@unique([compraId, numero])
+  @@index([data])
+  @@map("compra_parcelas")
 }
 
 // ─────────────── FORNECEDORES ───────────────

@@ -34,6 +34,7 @@ export function useCreateCompra() {
       qc.invalidateQueries({ queryKey: ["compras"] });
       qc.invalidateQueries({ queryKey: ["fornecedores"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["bi-avancado"] });
     },
   });
 }
@@ -46,6 +47,8 @@ export function useUpdateCompra() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["compras"] });
       qc.invalidateQueries({ queryKey: ["fornecedores"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["bi-avancado"] });
     },
   });
 }
@@ -58,6 +61,8 @@ export function useUpdateCompraStatus() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["compras"] });
       qc.invalidateQueries({ queryKey: ["fornecedores"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["bi-avancado"] });
     },
   });
 }
@@ -69,6 +74,8 @@ export function useDeleteCompra() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["compras"] });
       qc.invalidateQueries({ queryKey: ["fornecedores"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["bi-avancado"] });
     },
   });
 }

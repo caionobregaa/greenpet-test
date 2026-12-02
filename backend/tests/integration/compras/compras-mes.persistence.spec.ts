@@ -7,7 +7,10 @@ import { errorHandler } from '@/shared/infrastructure/http/error-handler'
 // specs/compras/spec-v2.md — filtro por mês e total somado da listagem de despesas.
 async function criarCompra(dataPedido: string, total: number, status = 'pendente', categoria = 'Aluguel') {
   await prismaTest.compra.create({
-    data: { fornecedor: categoria, categoria, dataPedido: new Date(dataPedido), total, status },
+    data: {
+      fornecedor: categoria, categoria, dataPedido: new Date(dataPedido), total, status,
+      listaParcelas: { create: { numero: 1, data: new Date(dataPedido), valor: total } },
+    },
   })
 }
 

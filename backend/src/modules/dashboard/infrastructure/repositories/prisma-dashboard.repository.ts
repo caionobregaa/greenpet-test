@@ -72,12 +72,12 @@ export class PrismaDashboardRepository {
     const totalTaxasCartao = Number(taxasResult[0]?.taxas ?? 0)
     const totalLucroLiquidoReal = totalLucroLiquido - totalTaxasCartao
 
-    // Custo de aquisição = soma das despesas/compras no período (exceto canceladas)
-    const custoAggregate = await this.prisma.compra.aggregate({
-      where: { dataPedido: { gte: inicio, lte: fim }, status: { not: 'cancelado' } },
-      _sum: { total: true },
+    // Custo de aquisição = parcelas das despesas no período, exceto canceladas (specs/dashboard/spec-v2.md)
+    const custoAggregate = await this.prisma.compraParcela.aggregate({
+      where: { data: { gte: inicio, lte: fim }, compra: { status: { not: 'cancelado' } } },
+      _sum: { valor: true },
     })
-    const totalCustoAquisicao = Number(custoAggregate._sum.total ?? 0)
+    const totalCustoAquisicao = Number(custoAggregate._sum.valor ?? 0)
 
     return {
       totalReceita: Math.round(totalReceita * 100) / 100,
@@ -162,7 +162,7 @@ export class PrismaDashboardRepository {
       vendas: g._count.id,
     }))
 
-    // Compras por fornecedor/distribuidora (mesmo filtro de período/status do custo de aquisição)
+    // Compras por fornecedor/distribuidora: o total da compra na data dela, sem dividir em parcelas
     const fornecedorGroups = await this.prisma.compra.groupBy({
       by: ['fornecedor'],
       where: { dataPedido: { gte: inicio, lte: fim }, status: { not: 'cancelado' } },
@@ -177,19 +177,22 @@ export class PrismaDashboardRepository {
       compras: g._count.id,
     }))
 
-    // Despesas por categoria (mesmo padrão de comprasPorFornecedor, agrupando por categoria)
-    const categoriaGroups = await this.prisma.compra.groupBy({
-      by: ['categoria'],
-      where: { dataPedido: { gte: inicio, lte: fim }, status: { not: 'cancelado' } },
-      _sum: { total: true },
-      _count: { id: true },
-      orderBy: { _sum: { total: 'desc' } },
+    // Despesas por categoria: parcelas do período, como o custo de aquisição. Duas parcelas da
+    // mesma compra somam as duas e contam uma despesa.
+    const parcelas = await this.prisma.compraParcela.findMany({
+      where: { data: { gte: inicio, lte: fim }, compra: { status: { not: 'cancelado' } } },
+      select: { compraId: true, valor: true, compra: { select: { categoria: true } } },
     })
-    const despesasPorCategoria = categoriaGroups.map((g) => ({
-      categoria: g.categoria,
-      total: Number(g._sum.total ?? 0),
-      compras: g._count.id,
-    }))
+    const porCategoria = new Map<string, { total: number; compras: Set<string> }>()
+    for (const p of parcelas) {
+      const grupo = porCategoria.get(p.compra.categoria) ?? { total: 0, compras: new Set<string>() }
+      grupo.total += Number(p.valor)
+      grupo.compras.add(p.compraId)
+      porCategoria.set(p.compra.categoria, grupo)
+    }
+    const despesasPorCategoria = [...porCategoria]
+      .map(([categoria, g]) => ({ categoria, total: Math.round(g.total * 100) / 100, compras: g.compras.size }))
+      .sort((a, b) => b.total - a.total)
 
     return {
       periodo: { inicio: inicio.toISOString().slice(0, 10), fim: fim.toISOString().slice(0, 10) },

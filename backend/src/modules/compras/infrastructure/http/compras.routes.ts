@@ -15,6 +15,9 @@ import {
 } from './compras.schema.js'
 import { ValidationError } from '@/shared/errors/validation.error.js'
 import type { Compra } from '../../domain/entities/compra.entity.js'
+import type { Parcela } from '../../domain/parcelas.js'
+
+const parcelaParaResposta = (p: Parcela) => ({ ...p, data: p.data.toISOString().slice(0, 10) })
 
 function toResponse(c: Compra) {
   return {
@@ -25,6 +28,8 @@ function toResponse(c: Compra) {
     categoria: c.categoria,
     descricaoSimples: c.descricaoSimples,
     formaPag: c.formaPag ?? null,
+    parcelas: c.parcelas,
+    listaParcelas: c.listaParcelas.map(parcelaParaResposta),
     status: c.status,
     total: c.total,
     obs: c.obs,
@@ -67,7 +72,11 @@ export function registerComprasRoutes(app: FastifyInstance, prisma: PrismaClient
     const q = ListComprasQuerySchema.safeParse(req.query)
     if (!q.success) throw new ValidationError('VALIDATION_ERROR', q.error.issues[0].message)
     const result = await listUC.execute(q.data)
-    rep.send({ data: result.compras.map(toResponse), meta: { page: q.data.page, limit: q.data.limit, total: result.total, totalValor: result.totalValor } })
+    const data = result.compras.map(({ compra, parcela }) => ({
+      ...toResponse(compra),
+      ...(parcela ? { parcela: parcelaParaResposta(parcela) } : {}),
+    }))
+    rep.send({ data, meta: { page: q.data.page, limit: q.data.limit, total: result.total, totalValor: result.totalValor } })
   })
 
   app.post('/api/v1/compras', async (req, rep) => {

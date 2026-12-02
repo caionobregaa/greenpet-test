@@ -9,6 +9,8 @@ export interface UpdateCompraInput {
   dataPedido?: Date
   categoria?: string
   descricaoSimples?: string
+  formaPag?: string
+  parcelas?: number
   totalManual?: number
   itens?: CompraItemData[]
 }

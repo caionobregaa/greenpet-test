@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { MES_REGEX } from '@/shared/domain/mes.js'
+import { MAX_PARCELAS } from '../../domain/parcelas.js'
 
 const FORMAS_PAG = ['Pix', 'Dinheiro', 'Cartão Crédito', 'Cartão Débito', 'Boleto'] as const
+
+const AVISO_PARCELAS = `Informe de 1 a ${MAX_PARCELAS} parcelas`
+const ParcelasSchema = z.number().int(AVISO_PARCELAS).min(1, AVISO_PARCELAS).max(MAX_PARCELAS, AVISO_PARCELAS).optional()
 
 const CompraItemSchema = z.object({
   produtoId: z.string().guid().nullish().transform((v) => v ?? undefined),
@@ -17,6 +21,7 @@ export const CreateCompraSchema = z.object({
   categoria: z.string().min(1).default('Produtos Pets'),
   descricaoSimples: z.string().optional(),
   formaPag: z.enum(FORMAS_PAG).optional(),
+  parcelas: ParcelasSchema,
   totalManual: z.number().min(0).optional(),
   obs: z.string().optional(),
   itens: z.array(CompraItemSchema).default([]),
@@ -28,6 +33,7 @@ export const UpdateCompraSchema = z.object({
   categoria: z.string().min(1).optional(),
   descricaoSimples: z.string().optional(),
   formaPag: z.enum(FORMAS_PAG).optional(),
+  parcelas: ParcelasSchema,
   totalManual: z.number().min(0).optional(),
   obs: z.string().optional(),
   itens: z.array(CompraItemSchema).optional(),

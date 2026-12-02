@@ -15,7 +15,7 @@ export class UpdateCompraStatusUseCase {
     else if (acao === 'cancelar') compra.cancelar()
     else throw new ValidationError('VALIDATION_ERROR', `Ação inválida: ${acao}`)
 
-    await this.repo.save(compra)
+    await this.repo.saveStatus(compra)
     return compra
   }
 }

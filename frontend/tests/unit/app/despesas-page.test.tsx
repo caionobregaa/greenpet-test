@@ -42,7 +42,7 @@ describe("DespesasPage", () => {
 
     expect(mockedUseCompras).toHaveBeenLastCalledWith({ mes: mesAtual(), page: 1, limit: 20 });
     expect(screen.getByTestId("total-mes").textContent?.replace(/\s/g, " ")).toBe("R$ 4.380,50");
-    expect(screen.getByText(/3 despesas/)).toBeInTheDocument();
+    expect(screen.getByText(/3 lançamentos/)).toBeInTheDocument();
   });
 
   it("ao voltar um mês, busca o mês anterior a partir da página 1", async () => {

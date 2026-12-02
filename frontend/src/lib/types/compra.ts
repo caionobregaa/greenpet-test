@@ -11,6 +11,13 @@ export interface CompraItem {
   total: number;
 }
 
+/** Data em YYYY-MM-DD (specs/compras/spec-v4.md). */
+export interface Parcela {
+  numero: number;
+  data: string;
+  valor: number;
+}
+
 export interface Compra {
   id: string;
   dataPedido: string | null;
@@ -19,6 +26,10 @@ export interface Compra {
   categoria: string;
   descricaoSimples: string | null;
   formaPag: string | null;
+  parcelas: number;
+  listaParcelas: Parcela[];
+  /** Na listagem por mês, a parcela daquele mês; `total` continua sendo o da despesa inteira. */
+  parcela?: Parcela;
   status: CompraStatus;
   total: number;
   obs: string | null;
@@ -27,7 +38,7 @@ export interface Compra {
   itens: CompraItem[];
 }
 
-/** Meta da listagem: `totalValor` soma o filtro inteiro (sem canceladas), não só a página. */
+/** Meta da listagem (no mês, conta e soma parcelas): `totalValor` soma o filtro inteiro (sem canceladas), não só a página. */
 export interface ComprasMeta {
   page: number;
   limit: number;

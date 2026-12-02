@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Plus, Eye, Trash2, Settings2, X, Tag, PackagePlus, PackageX, Pencil } from "lucide-react";
@@ -22,11 +22,13 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CreateCompraSchema, UpdateCompraSchema, FORMAS_PAG, type CreateCompraInput, type UpdateCompraInput } from "@/lib/schemas/compra.schema";
 import { ItensTable } from "@/components/vendas/itens-table";
-import { formatDate, formatBRL, todayISO } from "@/lib/utils/format";
+import { formatBRL, todayISO } from "@/lib/utils/format";
 import { Loader2 } from "lucide-react";
 import { CATEGORIAS_DESPESA_PADRAO } from "@/lib/types/compra";
 import { mesAtual } from "@/lib/utils/mes";
 import { FornecedorCombobox } from "@/components/fornecedores/fornecedor-combobox";
+import { avisoExclusao, CARTAO_CREDITO, formatDataCompra } from "@/lib/utils/parcelas";
+import { ParcelamentoField } from "@/components/compras/parcelamento-field";
 import { MesNavigator } from "@/components/compras/mes-navigator";
 
 // ── Categorias (localStorage persistence) ─────────────────────────────────────
@@ -154,6 +156,7 @@ function NovaDespesaDialog({
       categoria: "Produtos Pets",
       descricaoSimples: "",
       formaPag: undefined,
+      parcelas: 1,
       totalManual: undefined,
       itens: [],
     },
@@ -178,10 +181,11 @@ function NovaDespesaDialog({
         dataPedido: data.dataPedido || undefined,
         obs: data.obs || undefined,
         descricaoSimples: data.descricaoSimples || undefined,
+        parcelas: data.formaPag === CARTAO_CREDITO ? data.parcelas : 1,
         categoria,
       };
       const compra = await create.mutateAsync(payload);
-      reset({ fornecedor: "", dataPedido: todayISO(), categoria: "Produtos Pets", formaPag: undefined, itens: [] });
+      reset({ fornecedor: "", dataPedido: todayISO(), categoria: "Produtos Pets", formaPag: undefined, parcelas: 1, itens: [] });
       setCategoria("Produtos Pets");
       onOpenChange(false);
       onCreated?.(compra);
@@ -230,8 +234,11 @@ function NovaDespesaDialog({
           {/* Forma de pagamento */}
           <div className="space-y-1.5">
             <Label>Forma de Pagamento</Label>
-            <Select onValueChange={(v) => setValue("formaPag", v as typeof FORMAS_PAG[number])}>
-              <SelectTrigger>
+            <Select
+              value={watch("formaPag") ?? null}
+              onValueChange={(v) => { if (v) setValue("formaPag", v as typeof FORMAS_PAG[number]); }}
+            >
+              <SelectTrigger aria-label="Forma de Pagamento">
                 <SelectValue placeholder="Selecione..." />
               </SelectTrigger>
               <SelectContent>
@@ -241,6 +248,15 @@ function NovaDespesaDialog({
               </SelectContent>
             </Select>
           </div>
+
+          <ParcelamentoField
+            id="nova-despesa-parcelas"
+            formaPag={watch("formaPag")}
+            parcelas={watch("parcelas") ?? 1}
+            onChange={(n) => setValue("parcelas", n)}
+            total={isProdutos ? totalItens : watch("totalManual") || 0}
+            data={watch("dataPedido")}
+          />
 
           {/* Campos específicos por categoria */}
           {isProdutos ? (
@@ -294,8 +310,9 @@ function NovaDespesaDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Valor Total (R$) *</Label>
+                <Label htmlFor="nova-despesa-total">Valor Total (R$) *</Label>
                 <Input
+                  id="nova-despesa-total"
                   type="number"
                   step="0.01"
                   min="0"
@@ -334,7 +351,7 @@ function EditarDespesaDialog({
   onOpenChange: (o: boolean) => void;
   categorias: string[];
 }) {
-  const { data: compra, isLoading } = useCompra(id ?? "");
+  const { data: compra, isLoading, isFetching } = useCompra(id ?? "");
   const update = useUpdateCompra();
 
   const { register, handleSubmit, control, setValue, formState: { errors }, reset, watch } = useForm<UpdateCompraInput>({
@@ -345,9 +362,11 @@ function EditarDespesaDialog({
   const [categoria, setCategoria] = useState("Produtos Pets");
   const isProdutos = categoria === "Produtos Pets";
 
-  // Sync form when compra data arrives
+  // Preenche uma vez por abertura, e só com a resposta nova do servidor: a guardada no
+  // navegador pode ser de antes da última edição.
   const [synced, setSynced] = useState(false);
-  if (compra && !synced) {
+  useEffect(() => {
+    if (!compra || isFetching || synced) return;
     setCategoria(compra.categoria);
     reset({
       fornecedor: compra.fornecedor ?? "",
@@ -355,24 +374,35 @@ function EditarDespesaDialog({
       categoria: compra.categoria,
       descricaoSimples: compra.descricaoSimples ?? "",
       formaPag: (compra.formaPag as typeof FORMAS_PAG[number]) ?? undefined,
-      totalManual: !isProdutos ? compra.total : undefined,
+      parcelas: compra.parcelas,
+      totalManual: compra.categoria !== "Produtos Pets" ? compra.total : undefined,
       obs: compra.obs ?? "",
       itens: compra.categoria === "Produtos Pets"
         ? compra.itens.map((i) => ({ produtoId: i.produtoId ?? undefined, nome: i.nome, qtd: i.qtd, pesoKg: i.pesoKg ?? null, valorUnitario: i.valorUnitario }))
         : [],
     });
     setSynced(true);
-  }
+  }, [compra, isFetching, synced, reset]);
 
   const watchedItens = watch("itens");
   const totalItens = (watchedItens ?? []).reduce((s: number, i: { qtd?: number; valorUnitario?: number }) => s + (Number(i?.qtd ?? 0) * Number(i?.valorUnitario ?? 0)), 0);
 
   const onSubmit = useCallback(async (data: UpdateCompraInput) => {
     if (!id) return;
+    if (isProdutos && compra?.itens.length && !data.itens?.length) {
+      toast.error("Deixe pelo menos um produto na despesa.");
+      return;
+    }
     try {
       await update.mutateAsync({
         id,
-        input: { ...data, fornecedor: data.fornecedor || categoria, categoria },
+        input: {
+          ...data,
+          fornecedor: data.fornecedor || categoria,
+          parcelas: data.formaPag === CARTAO_CREDITO ? data.parcelas : 1,
+          categoria,
+          itens: isProdutos ? data.itens : [],
+        },
       });
       toast.success("Despesa atualizada!");
       setSynced(false);
@@ -381,7 +411,7 @@ function EditarDespesaDialog({
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
       toast.error("Erro ao atualizar despesa", { description: msg });
     }
-  }, [id, update, onOpenChange, categoria]);
+  }, [id, update, onOpenChange, categoria, isProdutos, compra]);
 
   function handleClose() {
     setSynced(false);
@@ -394,7 +424,7 @@ function EditarDespesaDialog({
         <DialogHeader>
           <DialogTitle>Editar Despesa</DialogTitle>
         </DialogHeader>
-        {isLoading ? (
+        {isLoading || !synced ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
@@ -422,12 +452,21 @@ function EditarDespesaDialog({
                 value={watch("formaPag") ?? ""}
                 onValueChange={(v) => { if (v) setValue("formaPag", v as typeof FORMAS_PAG[number]); }}
               >
-                <SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger>
+                <SelectTrigger aria-label="Forma de Pagamento"><SelectValue placeholder="Selecione..." /></SelectTrigger>
                 <SelectContent>
                   {FORMAS_PAG.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
+
+            <ParcelamentoField
+              id="editar-despesa-parcelas"
+              formaPag={watch("formaPag")}
+              parcelas={watch("parcelas") ?? 1}
+              onChange={(n) => setValue("parcelas", n)}
+              total={!isProdutos ? watch("totalManual") || 0 : watchedItens?.length ? totalItens : compra?.total ?? 0}
+              data={watch("dataPedido")}
+            />
 
             {isProdutos ? (
               <>
@@ -470,8 +509,8 @@ function EditarDespesaDialog({
                   <Textarea {...register("descricaoSimples")} rows={3} placeholder="Descreva o gasto em detalhes..." />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Valor Total (R$) *</Label>
-                  <Input type="number" step="0.01" min="0" {...register("totalManual", { valueAsNumber: true })} placeholder="0,00" />
+                  <Label htmlFor="editar-despesa-total">Valor Total (R$) *</Label>
+                  <Input id="editar-despesa-total" type="number" step="0.01" min="0" {...register("totalManual", { valueAsNumber: true })} placeholder="0,00" />
                   {errors.totalManual && <p className="text-xs text-destructive">{errors.totalManual.message}</p>}
                 </div>
                 <div className="space-y-1.5">
@@ -582,7 +621,7 @@ export default function DespesasPage() {
   const [page, setPage] = useState(1);
   const [newOpen, setNewOpen] = useState(false);
   const [gerenciarOpen, setGerenciarOpen] = useState(false);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [paraExcluir, setParaExcluir] = useState<Compra | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [importarCompra, setImportarCompra] = useState<Compra | null>(null);
   const [categorias, setCategorias] = useState<string[]>(loadCategorias);
@@ -596,17 +635,17 @@ export default function DespesasPage() {
   const deleteCompra = useDeleteCompra();
 
   function handleCreated(compra: Compra) {
-    toast.success("Despesa registrada com sucesso!");
+    toast.success(compra.parcelas > 1 ? `Despesa registrada em ${compra.parcelas}x.` : "Despesa registrada com sucesso!");
     if (compra.categoria === "Produtos Pets" && compra.itens.some((i) => i.produtoId)) {
       setImportarCompra(compra);
     }
   }
 
   async function handleDelete() {
-    if (!deleteId) return;
-    try { await deleteCompra.mutateAsync(deleteId); toast.success("Despesa excluída!"); }
+    if (!paraExcluir) return;
+    try { await deleteCompra.mutateAsync(paraExcluir.id); toast.success("Despesa excluída!"); }
     catch { toast.error("Erro ao excluir despesa."); }
-    finally { setDeleteId(null); }
+    finally { setParaExcluir(null); }
   }
 
   return (
@@ -636,7 +675,7 @@ export default function DespesasPage() {
             <>
               <p className="text-xl font-bold text-primary tabular-nums" data-testid="total-mes">{formatBRL(data?.meta.totalValor ?? 0)}</p>
               <p className="text-xs text-muted-foreground">
-                {data?.meta.total ?? 0} {data?.meta.total === 1 ? "despesa" : "despesas"} · canceladas não somam
+                {data?.meta.total ?? 0} {data?.meta.total === 1 ? "lançamento" : "lançamentos"} · canceladas não somam
               </p>
             </>
           )}
@@ -664,8 +703,8 @@ export default function DespesasPage() {
               )) : data?.data.length === 0 ? (
                 <tr><td colSpan={6}><EmptyState message="Nenhuma despesa neste mês" /></td></tr>
               ) : data?.data.map((c) => (
-                <tr key={c.id} className="border-t border-border hover:bg-accent/30 transition-colors">
-                  <td className="px-4 py-3 text-muted-foreground">{formatDate(c.dataPedido)}</td>
+                <tr key={`${c.id}-${c.parcela?.numero ?? 0}`} className="border-t border-border hover:bg-accent/30 transition-colors">
+                  <td className="px-4 py-3 text-muted-foreground">{formatDataCompra(c.parcela?.data ?? c.dataPedido)}</td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold bg-accent px-2 py-0.5 rounded-full">
                       <Tag className="w-2.5 h-2.5" />{c.categoria}
@@ -678,16 +717,24 @@ export default function DespesasPage() {
                     }
                   </td>
                   <td className="px-4 py-3"><StatusPill status={c.status} /></td>
-                  <td className="px-4 py-3 text-right font-bold text-primary font-mono">{formatBRL(c.total)}</td>
+                  <td className="px-4 py-3 text-right">
+                    <span className="font-bold text-primary font-mono">{formatBRL(c.parcela?.valor ?? c.total)}</span>
+                    {c.parcela && c.parcelas > 1 && (
+                      <span className="block text-xs text-muted-foreground">
+                        <span className="block font-semibold text-foreground">Parcela {c.parcela.numero}/{c.parcelas}</span>
+                        Total {formatBRL(c.total)}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1 justify-end">
                       <Link href={`/compras/${c.id}`} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 w-8 p-0")}>
                         <Eye className="w-3.5 h-3.5" />
                       </Link>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" onClick={() => setEditId(c.id)}>
+                      <Button variant="ghost" size="sm" aria-label="Editar despesa" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" onClick={() => setEditId(c.id)}>
                         <Pencil className="w-3.5 h-3.5" />
                       </Button>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-destructive hover:text-destructive" onClick={() => setDeleteId(c.id)}>
+                      <Button variant="ghost" size="sm" aria-label="Excluir despesa" className="h-8 w-8 p-0 text-destructive hover:text-destructive" onClick={() => setParaExcluir(c)}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
@@ -710,10 +757,10 @@ export default function DespesasPage() {
         onChange={setCategorias}
       />
       <ConfirmDialog
-        open={!!deleteId}
-        onOpenChange={(o) => { if (!o) setDeleteId(null); }}
+        open={!!paraExcluir}
+        onOpenChange={(o) => { if (!o) setParaExcluir(null); }}
         title="Excluir despesa?"
-        description="Esta ação não pode ser desfeita."
+        description={avisoExclusao(paraExcluir?.parcelas)}
         onConfirm={handleDelete}
         loading={deleteCompra.isPending}
       />
