@@ -36,6 +36,8 @@ function toResponse(v: Venda, extra?: { clienteNome?: string | null; animalNome?
     cliente: extra?.clienteNome ? { nome: extra.clienteNome } : undefined,
     animal: extra?.animalNome ? { nome: extra.animalNome } : undefined,
     lucroEstimado: extra?.lucroEstimado,
+    // Mesmo valor com o nome antigo, para o frontend anterior continuar mostrando o lucro (spec-v10)
+    lucroBruto: extra?.lucroEstimado,
     createdAt: v.createdAt,
   }
 }
@@ -168,9 +170,10 @@ export function registerVendasRoutes(app: FastifyInstance, prisma: PrismaClient)
       },
     })
     const extraMap = new Map(rows.map((r) => [r.id, { clienteNome: r.cliente?.nome, animalNome: r.animal?.nome }]))
+    const custos = await custosDasVendas(result.vendas)
 
     rep.send({
-      data: result.vendas.map((v) => toResponse(v, extraMap.get(v.id))),
+      data: result.vendas.map((v) => toResponse(v, { ...extraMap.get(v.id), lucroEstimado: custos.get(v.id)!.lucroEstimado })),
       meta: { page: q.data.page, limit: q.data.limit, total: result.total },
     })
   })
@@ -185,27 +188,32 @@ export function registerVendasRoutes(app: FastifyInstance, prisma: PrismaClient)
   })
 
   /**
-   * Detalhe da venda com o custo de cada item: o custo do pedido, se houver; senão o da aba
-   * Produtos (specs/vendas/spec-v8.md). O lucro estimado usa esse custo.
+   * Custo de cada item (o deste pedido, se houver; senão o da aba Produtos, specs/vendas/spec-v8.md)
+   * e lucro estimado = líquido estimado (total − taxa do cartão) − custo dos produtos (spec-v9).
+   * Uma consulta só para todas as vendas, usada no detalhe e no histórico (spec-v10).
    */
-  async function detalhe(venda: Venda) {
-    const [nomesVenda, produtos] = await Promise.all([
-      nomes(venda.id),
-      prisma.produto.findMany({
-        where: { id: { in: venda.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])) } },
-        select: { id: true, valorCusto: true },
-      }),
-    ])
+  async function custosDasVendas(vendas: Venda[]) {
+    const produtoIds = [...new Set(vendas.flatMap((v) => v.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : []))))]
+    const produtos = produtoIds.length
+      ? await prisma.produto.findMany({ where: { id: { in: produtoIds } }, select: { id: true, valorCusto: true } })
+      : []
     const custoDoProduto = new Map(produtos.map((p) => [p.id, p.valorCusto == null ? null : Number(p.valorCusto)]))
-    const itens = venda.itens.map((i) => ({
-      ...i,
-      custoUnitario: i.custoUnitario ?? null,
-      custoProduto: i.produtoId ? (custoDoProduto.get(i.produtoId) ?? null) : null,
+    return new Map(vendas.map((venda) => {
+      const itens = venda.itens.map((i) => ({
+        ...i,
+        custoUnitario: i.custoUnitario ?? null,
+        custoProduto: i.produtoId ? (custoDoProduto.get(i.produtoId) ?? null) : null,
+      }))
+      const custoTotal = itens.reduce((s, i) => s + i.qtd * (i.custoUnitario ?? i.custoProduto ?? 0), 0)
+      const taxaCartao = venda.total * (venda.taxaCartao / 100)
+      const lucroEstimado = Math.round((venda.total - taxaCartao - custoTotal) * 100) / 100
+      return [venda.id, { itens, lucroEstimado }] as const
     }))
-    const custoTotal = itens.reduce((s, i) => s + i.qtd * (i.custoUnitario ?? i.custoProduto ?? 0), 0)
-    // Lucro estimado = líquido estimado (total − taxa do cartão) − custo dos produtos (specs/vendas/spec-v9.md)
-    const taxaCartao = venda.total * (venda.taxaCartao / 100)
-    const lucroEstimado = Math.round((venda.total - taxaCartao - custoTotal) * 100) / 100
+  }
+
+  async function detalhe(venda: Venda) {
+    const [nomesVenda, custos] = await Promise.all([nomes(venda.id), custosDasVendas([venda])])
+    const { itens, lucroEstimado } = custos.get(venda.id)!
     return { ...toResponse(venda, { ...nomesVenda, lucroEstimado }), itens }
   }
 

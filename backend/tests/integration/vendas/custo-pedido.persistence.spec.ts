@@ -83,7 +83,14 @@ describe('Vendas — custo do produto só neste pedido', () => {
     // Com o custo deste pedido (R$ 325,81): 771,98 − 37,3638 − 651,62 = 83,00
     const itemId = (await detalhe(app, vendaId)).itens[0].id
     const troca = await app.inject({ method: 'PATCH', url: `/api/v1/vendas/${vendaId}/itens/${itemId}/custo`, payload: { custoUnitario: 325.81 } })
-    expect(troca.json().data.lucroEstimado).toBe(83)
+    expect(troca.json().data).toMatchObject({ lucroEstimado: 83, lucroBruto: 83 })
+
+    // Histórico: o mesmo lucro do detalhe, em cada venda (specs/vendas/spec-v10.md)
+    const semTaxa = await vender(app)
+    const lista = (await app.inject({ url: '/api/v1/vendas?limit=10' })).json().data as Array<{ id: string; lucroEstimado: number }>
+    const lucro = new Map(lista.map((v) => [v.id, v.lucroEstimado]))
+    expect([lucro.get(vendaId), lucro.get(semTaxa)]).toEqual([83, (await detalhe(app, semTaxa)).lucroEstimado])
+    expect(lucro.get(semTaxa)).toBe(100)
   })
 
   it('o Dashboard e as vendas com margem negativa usam o custo do pedido', async () => {
