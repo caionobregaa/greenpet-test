@@ -55,7 +55,8 @@ export interface Venda {
   taxaEntrega: number;
   desconto: number;
   total: number;
-  lucroBruto?: number;
+  /** Líquido estimado (total − taxa do cartão) − custo dos produtos (specs/vendas/spec-v9.md). */
+  lucroEstimado?: number;
   obs: string | null;
   createdAt: string;
   itens: VendaItem[];

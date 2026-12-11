@@ -15,7 +15,7 @@ import { ValidationError } from '@/shared/errors/validation.error.js'
 import { avisosEstoqueDaVenda } from '@/modules/estoque/infrastructure/movimentacao-estoque.js'
 import type { Venda } from '../../domain/entities/venda.entity.js'
 
-function toResponse(v: Venda, extra?: { clienteNome?: string | null; animalNome?: string | null; lucroBruto?: number }) {
+function toResponse(v: Venda, extra?: { clienteNome?: string | null; animalNome?: string | null; lucroEstimado?: number }) {
   return {
     id: v.id,
     numero: v.numero,
@@ -35,7 +35,7 @@ function toResponse(v: Venda, extra?: { clienteNome?: string | null; animalNome?
     pagamentos: v.pagamentos,
     cliente: extra?.clienteNome ? { nome: extra.clienteNome } : undefined,
     animal: extra?.animalNome ? { nome: extra.animalNome } : undefined,
-    lucroBruto: extra?.lucroBruto,
+    lucroEstimado: extra?.lucroEstimado,
     createdAt: v.createdAt,
   }
 }
@@ -203,8 +203,10 @@ export function registerVendasRoutes(app: FastifyInstance, prisma: PrismaClient)
       custoProduto: i.produtoId ? (custoDoProduto.get(i.produtoId) ?? null) : null,
     }))
     const custoTotal = itens.reduce((s, i) => s + i.qtd * (i.custoUnitario ?? i.custoProduto ?? 0), 0)
-    const lucroBruto = Math.round((venda.total - custoTotal) * 100) / 100
-    return { ...toResponse(venda, { ...nomesVenda, lucroBruto }), itens }
+    // Lucro estimado = líquido estimado (total − taxa do cartão) − custo dos produtos (specs/vendas/spec-v9.md)
+    const taxaCartao = venda.total * (venda.taxaCartao / 100)
+    const lucroEstimado = Math.round((venda.total - taxaCartao - custoTotal) * 100) / 100
+    return { ...toResponse(venda, { ...nomesVenda, lucroEstimado }), itens }
   }
 
   app.get('/api/v1/vendas/:id', async (req, rep) => {

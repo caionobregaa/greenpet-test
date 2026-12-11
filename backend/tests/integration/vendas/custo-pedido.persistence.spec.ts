@@ -44,7 +44,7 @@ describe('Vendas — custo do produto só neste pedido', () => {
     return r.json().data.id as string
   }
   const detalhe = async (app: Awaited<ReturnType<typeof buildApp>>, id: string) =>
-    (await app.inject({ url: `/api/v1/vendas/${id}` })).json().data as { lucroBruto: number; itens: Item[] }
+    (await app.inject({ url: `/api/v1/vendas/${id}` })).json().data as { lucroEstimado: number; itens: Item[] }
 
   it('muda o lucro só daquela venda, sem mexer no custo do produto, e volta ao padrão com null', async () => {
     const app = await buildApp()
@@ -52,23 +52,38 @@ describe('Vendas — custo do produto só neste pedido', () => {
     const outraId = await vender(app)
 
     const antes = await detalhe(app, vendaId)
-    expect(antes.lucroBruto).toBe(100) // 300 - 2 x 100
+    expect(antes.lucroEstimado).toBe(100) // 300 - 2 x 100
     expect(antes.itens[0]).toMatchObject({ custoUnitario: null, custoProduto: 100 })
 
     const r = await app.inject({
       method: 'PATCH', url: `/api/v1/vendas/${vendaId}/itens/${antes.itens[0].id}/custo`, payload: { custoUnitario: 130 },
     })
     expect(r.statusCode).toBe(200)
-    expect(r.json().data).toMatchObject({ lucroBruto: 40, itens: [{ custoUnitario: 130, custoProduto: 100 }] })
+    expect(r.json().data).toMatchObject({ lucroEstimado: 40, itens: [{ custoUnitario: 130, custoProduto: 100 }] })
 
-    expect((await detalhe(app, vendaId)).lucroBruto).toBe(40)
-    expect((await detalhe(app, outraId)).lucroBruto).toBe(100)
+    expect((await detalhe(app, vendaId)).lucroEstimado).toBe(40)
+    expect((await detalhe(app, outraId)).lucroEstimado).toBe(100)
     expect(Number((await prismaTest.produto.findUniqueOrThrow({ where: { id: produtoId } })).valorCusto)).toBe(100)
 
     const volta = await app.inject({
       method: 'PATCH', url: `/api/v1/vendas/${vendaId}/itens/${antes.itens[0].id}/custo`, payload: { custoUnitario: null },
     })
-    expect(volta.json().data).toMatchObject({ lucroBruto: 100, itens: [{ custoUnitario: null }] })
+    expect(volta.json().data).toMatchObject({ lucroEstimado: 100, itens: [{ custoUnitario: null }] })
+  })
+
+  it('desconta a taxa do cartão: o exemplo da V00138 dá R$ 83,00 (specs/vendas/spec-v9.md)', async () => {
+    const app = await buildApp()
+    const r = await app.inject({
+      method: 'POST', url: '/api/v1/vendas',
+      payload: { clienteId, formaPag: 'Cartão Crédito', taxaCartao: 4.84, data: '2026-12-10', itens: [{ produtoId, nome: 'Ração', qtd: 2, valorUnitario: 385.99 }] },
+    })
+    const vendaId = r.json().data.id as string
+    // Com o custo da aba Produtos (R$ 100): 771,98 − 37,3638 de taxa − 200 = 534,62
+    expect((await detalhe(app, vendaId)).lucroEstimado).toBe(534.62)
+    // Com o custo deste pedido (R$ 325,81): 771,98 − 37,3638 − 651,62 = 83,00
+    const itemId = (await detalhe(app, vendaId)).itens[0].id
+    const troca = await app.inject({ method: 'PATCH', url: `/api/v1/vendas/${vendaId}/itens/${itemId}/custo`, payload: { custoUnitario: 325.81 } })
+    expect(troca.json().data.lucroEstimado).toBe(83)
   })
 
   it('o Dashboard e as vendas com margem negativa usam o custo do pedido', async () => {
@@ -110,7 +125,7 @@ describe('Vendas — custo do produto só neste pedido', () => {
     expect(editada.statusCode).toBe(200)
     const depois = await detalhe(app, vendaId)
     expect(depois.itens[0].custoUnitario).toBe(120)
-    expect(depois.lucroBruto).toBe(90) // 450 - 3 x 120
+    expect(depois.lucroEstimado).toBe(90) // 450 - 3 x 120
   })
 
   it('custo negativo retorna 400; venda ou item inexistente retorna 404', async () => {

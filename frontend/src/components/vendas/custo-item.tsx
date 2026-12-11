@@ -90,10 +90,10 @@ export function CustoItem({ vendaId, item }: { vendaId: string; item: VendaItem 
       <div className="text-right leading-tight">
         <span className="font-mono text-sm text-muted-foreground">{usado !== null ? formatBRL(usado) : "—"}</span>
         {proprio !== null && (
-          <span className="block text-[10px] text-primary font-semibold">
-            neste pedido
-            {padrao !== null && <s className="ml-1 font-normal text-muted-foreground">{formatBRL(padrao)}</s>}
-          </span>
+          <>
+            <span className="block whitespace-nowrap text-[10px] text-primary font-semibold">neste pedido</span>
+            {padrao !== null && <s className="block whitespace-nowrap text-[10px] text-muted-foreground">{formatBRL(padrao)}</s>}
+          </>
         )}
       </div>
       <Button
