@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Loader2, Search, X, FileText, ChevronDown, PawPrint, UserPlus, Check } from "lucide-react";
 import { CreateVendaSchema, type CreateVendaInput } from "@/lib/schemas/venda.schema";
 import { useCreateVenda } from "@/lib/hooks/use-vendas";
+import { useEnvioUnico } from "@/lib/hooks/use-envio-unico";
 import { useConverterOrcamento } from "@/lib/hooks/use-orcamentos";
 import { useCreateCliente } from "@/lib/hooks/use-clientes";
 import { apiClientes } from "@/lib/api/clientes";
@@ -321,13 +322,15 @@ export default function NovaVendaPage() {
   }
 
   // Converter flow: bypass form validation
-  async function handleConfirmarOrcamento() {
+  // Um envio por vez: duplo clique não grava a venda duas vezes (specs/estoque/spec-v4.md).
+  const handleConfirmarOrcamento = useEnvioUnico(confirmarOrcamento);
+  async function confirmarOrcamento(): Promise<boolean> {
     const opcao = OPCOES_PAGAMENTO.find((o) => o.value === formaPagKey);
-    if (!opcao) { toast.error("Selecione a forma de pagamento."); return; }
-    if (!orcamentoSelecionado) return;
-    if (!dataPagamento) { toast.error("Informe a data do pagamento."); return; }
-    if (dataPagamento > todayLocalISO()) { toast.error("A data do pagamento não pode ser no futuro."); return; }
-    if (!valorRecebidoValido(totalBruto, valorRecebido)) { toast.error("O valor recebido não pode ser maior que o total."); return; }
+    if (!opcao) { toast.error("Selecione a forma de pagamento."); return false; }
+    if (!orcamentoSelecionado) return false;
+    if (!dataPagamento) { toast.error("Informe a data do pagamento."); return false; }
+    if (dataPagamento > todayLocalISO()) { toast.error("A data do pagamento não pode ser no futuro."); return false; }
+    if (!valorRecebidoValido(totalBruto, valorRecebido)) { toast.error("O valor recebido não pode ser maior que o total."); return false; }
     const taxaPctVal = opcao.taxa;
     try {
       const result = await converterOrcamento.mutateAsync({
@@ -337,17 +340,20 @@ export default function NovaVendaPage() {
       toast.success("Venda registrada com sucesso!");
       avisarEstoqueInsuficiente(result.avisosEstoque);
       router.push(`/vendas/${result.vendaId}`);
+      return true;
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
       toast.error("Erro ao registrar venda", { description: msg ?? "Tente novamente." });
+      return false;
     }
   }
 
   // Normal venda creation flow
-  async function onSubmit(data: CreateVendaInput) {
+  const onSubmit = useEnvioUnico(registrarVenda);
+  async function registrarVenda(data: CreateVendaInput): Promise<boolean> {
     const opcao = OPCOES_PAGAMENTO.find((o) => o.value === formaPagKey);
-    if (!opcao) { toast.error("Selecione a forma de pagamento."); return; }
-    if (!valorRecebidoValido(totalBruto, valorRecebido)) { toast.error("O valor recebido não pode ser maior que o total."); return; }
+    if (!opcao) { toast.error("Selecione a forma de pagamento."); return false; }
+    if (!valorRecebidoValido(totalBruto, valorRecebido)) { toast.error("O valor recebido não pode ser maior que o total."); return false; }
     const taxaPctVal = opcao.taxa;
     try {
       const venda = await createVenda.mutateAsync({
@@ -360,9 +366,11 @@ export default function NovaVendaPage() {
       toast.success("Venda registrada com sucesso!");
       avisarEstoqueInsuficiente(venda.avisosEstoque);
       router.push(`/vendas/${venda.id}`);
+      return true;
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
       toast.error("Erro ao registrar venda", { description: msg ?? "Tente novamente." });
+      return false;
     }
   }
 

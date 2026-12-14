@@ -5,6 +5,17 @@ import type { PrismaClient } from '@prisma/client'
 export type TxClient = Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>
 
 /**
+ * Trava os produtos até o fim da transação (specs/estoque/spec-v4.md): outra venda do mesmo
+ * produto espera e depois enxerga o estoque já atualizado. A ordem por id evita impasse entre
+ * vendas com os mesmos produtos em ordens diferentes.
+ */
+export async function travarProdutos(tx: TxClient, ids: Iterable<string | null | undefined>): Promise<void> {
+  const lista = [...new Set([...ids].filter((id): id is string => !!id))].sort()
+  if (!lista.length) return
+  await tx.$queryRaw`SELECT id FROM produtos WHERE id = ANY(${lista}::text[]) ORDER BY id FOR UPDATE`
+}
+
+/**
  * Tira até `qtd` unidades dos lotes do produto, validade mais próxima primeiro (lote zerado
  * é removido). Com estoque insuficiente tira só o que existe. `lotesAte` restringe aos lotes
  * criados até essa data (correção retroativa). Retorna quanto foi tirado.
@@ -16,6 +27,7 @@ export async function tirarDoEstoque(
   opts: { lotesAte?: Date } = {},
 ): Promise<number> {
   if (qtd <= 0) return 0
+  await travarProdutos(tx, [produtoId])
   const lotes = await tx.estoqueItem.findMany({
     where: {
       produtoId,
@@ -34,7 +46,8 @@ export async function tirarDoEstoque(
     if (novaQtd <= 0) {
       await tx.estoqueItem.delete({ where: { id: lote.id } })
     } else {
-      await tx.estoqueItem.update({ where: { id: lote.id }, data: { quantidade: novaQtd } })
+      // O banco desconta do valor atual: nunca regrava uma quantidade lida antes.
+      await tx.estoqueItem.update({ where: { id: lote.id }, data: { quantidade: { decrement: consumir } } })
     }
   }
   return qtd - restante

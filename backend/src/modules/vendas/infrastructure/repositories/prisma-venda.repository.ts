@@ -7,6 +7,7 @@ import {
   devolverAoEstoque,
   distribuirBaixa,
   rotuloVenda,
+  travarProdutos,
 } from '@/modules/estoque/infrastructure/movimentacao-estoque.js'
 
 function pagamentoToRow(p: VendaPagamento) {
@@ -43,10 +44,14 @@ export class PrismaVendaRepository implements IVendaRepository {
   async save(venda: Venda): Promise<void> {
     await this.prisma.$transaction(async (raw) => {
       const tx = raw as unknown as TxClient
+      // Edição simultânea da mesma venda espera a anterior (specs/estoque/spec-v4.md).
+      await tx.$queryRaw`SELECT id FROM vendas WHERE id = ${venda.id} FOR UPDATE`
       const existing = await tx.venda.findUnique({
         where: { id: venda.id },
         select: { numero: true, itens: { select: { produtoId: true, qtd: true, qtdBaixada: true } } },
       })
+
+      await travarProdutos(tx, [...venda.itens.map((i) => i.produtoId), ...(existing?.itens ?? []).map((i) => i.produtoId)])
 
       // Quanto cada item tirou do estoque (specs/estoque/spec-v2.md)
       const baixa = existing
@@ -164,6 +169,8 @@ export class PrismaVendaRepository implements IVendaRepository {
   async delete(id: string): Promise<void> {
     await this.prisma.$transaction(async (raw) => {
       const tx = raw as unknown as TxClient
+      // Exclusão repetida ao mesmo tempo espera a primeira e não devolve de novo.
+      await tx.$queryRaw`SELECT id FROM vendas WHERE id = ${id} FOR UPDATE`
       const venda = await tx.venda.findUnique({
         where: { id },
         select: { numero: true, itens: { select: { produtoId: true, qtdBaixada: true } } },
@@ -173,6 +180,7 @@ export class PrismaVendaRepository implements IVendaRepository {
         for (const i of venda.itens) {
           if (i.produtoId && i.qtdBaixada) porProduto.set(i.produtoId, (porProduto.get(i.produtoId) ?? 0) + i.qtdBaixada)
         }
+        await travarProdutos(tx, porProduto.keys())
         const obs = `Estorno da venda ${rotuloVenda(venda.numero)} (excluída)`
         for (const [produtoId, qtd] of porProduto) await devolverAoEstoque(tx, produtoId, qtd, obs)
       }

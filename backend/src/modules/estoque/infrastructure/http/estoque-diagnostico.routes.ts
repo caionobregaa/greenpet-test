@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { PrismaClient } from '@prisma/client'
 import { z } from 'zod'
 import { ValidationError } from '@/shared/errors/validation.error.js'
-import { type TxClient, tirarDoEstoque } from '../movimentacao-estoque.js'
+import { type TxClient, tirarDoEstoque, travarProdutos } from '../movimentacao-estoque.js'
 
 // Diagnóstico do estoque e correção retroativa das vendas antigas (specs/estoque/spec-v2.md).
 
@@ -38,6 +38,7 @@ async function corrigirPendentes(tx: TxClient): Promise<ItemCorrigido[]> {
     orderBy: [{ venda: { createdAt: 'asc' } }, { venda: { numero: 'asc' } }],
   })
 
+  await travarProdutos(tx, pendentes.map((p) => p.produtoId))
   const corrigidos: ItemCorrigido[] = []
   for (const item of pendentes) {
     const qtdBaixada = await tirarDoEstoque(tx, item.produtoId!, item.qtd, { lotesAte: item.venda.createdAt })
