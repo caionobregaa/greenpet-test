@@ -7,6 +7,8 @@ export interface ProdutoCatalogoRow {
   categoriasAdicionais: string[]
   valorVenda: number
   temImagem: boolean
+  /** Acessório com estoque ≤ 0 (specs/catalogo/spec-v3.md); a quantidade nunca sai do repositório. */
+  esgotado: boolean
   atualizadoEm: Date
 }
 

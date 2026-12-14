@@ -81,6 +81,7 @@ describe('Rotas públicas do catálogo', () => {
       marca: 'Golden', categorias: ['Ração', 'Ração Úmida'],
       valorOriginal: null, promocaoFim: null,
       imagemUrl: `/api/v1/catalogo/produtos/p1/imagem?v=${ATUALIZADO.getTime()}`,
+      esgotado: false,
     })
     for (const campo of CAMPOS_INTERNOS) expect(produto).not.toHaveProperty(campo)
   })
@@ -92,6 +93,16 @@ describe('Rotas públicas do catálogo', () => {
     const [produto] = (await app.inject({ url: '/api/v1/catalogo/produtos' })).json().data
     expect(produto).toMatchObject({ valorVenda: 159.9, valorOriginal: 189.9, promocaoFim: fim.toISOString() })
     expect(produto).not.toHaveProperty('campanhaId')
+  })
+
+  it('acessório esgotado vem marcado, sem a quantidade (specs/catalogo/spec-v3.md)', async () => {
+    queryRaw.mockResolvedValue([
+      { id: 'a1', nome: 'Coleira', categoria: 'Acessório', especie: null, valorVenda: 30, temImagem: false, atualizadoEm: ATUALIZADO, esgotado: true, estoque: 0 },
+      { id: 'a2', nome: 'Guia', categoria: 'Acessório', especie: null, valorVenda: 30, temImagem: false, atualizadoEm: ATUALIZADO, esgotado: false },
+    ])
+    const lista = (await app.inject({ url: '/api/v1/catalogo/produtos' })).json().data
+    expect(lista.map((p: { esgotado: boolean }) => p.esgotado)).toEqual([true, false])
+    expect(lista[0]).not.toHaveProperty('estoque')
   })
 
   it('produto sem foto vem com imagemUrl null', async () => {

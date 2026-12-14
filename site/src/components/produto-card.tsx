@@ -63,6 +63,7 @@ export function SeletorQuantidade({ produto, compacto }: { produto: ProdutoCatal
 
 export function ProdutoCard({ produto }: { produto: ProdutoCatalogo }) {
   const { itens, definirQuantidade } = useCarrinho();
+  if (produto.esgotado) return <ProdutoEsgotado produto={produto} />;
   return (
     <article className="adesivo relative flex h-full flex-col overflow-hidden rounded-2xl bg-creme">
       {emPromocao(produto) && (
@@ -96,6 +97,39 @@ export function ProdutoCard({ produto }: { produto: ProdutoCatalogo }) {
             Adicionar
           </button>
         )}
+      </div>
+    </article>
+  );
+}
+
+/** Acessório sem estoque (specs/catalogo/spec-v3.md): cinza, "ESGOTADO" no meio da foto e sem carrinho. */
+function ProdutoEsgotado({ produto }: { produto: ProdutoCatalogo }) {
+  return (
+    <article
+      aria-label={`${produto.nome} (esgotado)`}
+      className="adesivo relative flex h-full flex-col overflow-hidden rounded-2xl bg-neutral-100"
+    >
+      <div className="relative">
+        <FotoProduto produto={produto} className="aspect-square w-full border-b-2 border-vinho opacity-60 grayscale" />
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="-rotate-6 rounded-md border-2 border-neutral-600 bg-white/90 px-3 py-1 text-lg font-extrabold uppercase tracking-[0.15em] text-neutral-700 sm:text-xl">
+            Esgotado
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-3 text-neutral-500 sm:p-4">
+        <h3 className="min-h-[3.75rem] break-words text-[0.8rem] font-semibold leading-5 sm:text-sm sm:leading-5">{produto.nome}</h3>
+        <div className="mt-auto">
+          <p className="titulo text-xl font-bold sm:text-2xl">{formatBRL(produto.valorVenda)}</p>
+        </div>
+        <button
+          type="button"
+          disabled
+          aria-label={`${produto.nome} esgotado`}
+          className="botao min-h-12 w-full cursor-not-allowed bg-neutral-200 px-3 text-sm text-neutral-600 ring-2 ring-neutral-400"
+        >
+          Esgotado
+        </button>
       </div>
     </article>
   );

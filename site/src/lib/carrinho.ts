@@ -41,13 +41,13 @@ export function alterarQuantidade(itens: ItensCarrinho, id: string, quantidade: 
   return { ...resto, [id]: Math.min(quantidade, QUANTIDADE_MAXIMA) };
 }
 
-/** Tira itens que saíram do catálogo. Sem catálogo carregado (`null`), não mexe no carrinho. */
+/** Tira itens que saíram do catálogo ou esgotaram (specs/catalogo/spec-v3.md). Sem catálogo carregado (`null`), não mexe no carrinho. */
 export function conciliarCarrinho(
   itens: ItensCarrinho,
   produtos: ProdutoCatalogo[] | null,
 ): { itens: ItensCarrinho; removidos: number } {
   if (!produtos) return { itens, removidos: 0 };
-  const ids = new Set(produtos.map((p) => p.id));
+  const ids = new Set(produtos.filter((p) => !p.esgotado).map((p) => p.id));
   const validos = Object.entries(itens).filter(([id]) => ids.has(id));
   return { itens: Object.fromEntries(validos), removidos: Object.keys(itens).length - validos.length };
 }

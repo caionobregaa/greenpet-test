@@ -2,6 +2,7 @@
 
 - Entra no catálogo: `deletedAt IS NULL`, `ocultarCatalogo = false` e `categoria <> 'Serviço'`
 - Estoque não influencia o catálogo e não é mostrado ao cliente; a mensagem pede a confirmação da disponibilidade
+  - Exceção (spec-v3): produto com categoria principal `Acessório` e estoque ≤ 0 aparece como **esgotado** (só o sim/não, nunca a quantidade)
 - O preço do catálogo é o `valorVenda` atual e é uma estimativa: a loja confirma o pedido na conversa
 - Alterações no sistema aparecem no site em até 5 minutos
 - No filtro de espécie, `Cão e Gato` e produto sem espécie cadastrada aparecem em qualquer opção, para nenhum produto sumir

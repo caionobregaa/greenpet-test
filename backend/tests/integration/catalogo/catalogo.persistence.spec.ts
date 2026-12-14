@@ -57,6 +57,24 @@ describe('Catálogo — persistência', () => {
     expect(await nomes()).toEqual(['Ração X'])
   })
 
+  it('só Acessório com estoque ≤ 0 vem esgotado (specs/catalogo/spec-v3.md)', async () => {
+    const semLote = await criar.execute({ nome: 'A Coleira sem lote', categoria: 'Acessório', valorVenda: 30 })
+    const zerado = await criar.execute({ nome: 'B Guia zerada', categoria: 'Acessório', valorVenda: 30 })
+    const comEstoque = await criar.execute({ nome: 'C Bebedouro', categoria: 'Acessório', valorVenda: 30 })
+    const racao = await criar.execute({ nome: 'D Ração sem estoque', categoria: 'Ração', valorVenda: 30 })
+    const adicional = await criar.execute({ nome: 'E Shampoo', categoria: 'Higiene', categoriasAdicionais: ['Acessório'], valorVenda: 30 })
+    await prismaTest.estoqueItem.createMany({ data: [
+      { produtoId: zerado.id, quantidade: 0 },
+      { produtoId: comEstoque.id, quantidade: 0 },
+      { produtoId: comEstoque.id, quantidade: 2 },
+    ] })
+    const esgotados = Object.fromEntries((await catalogo.listar()).map((p) => [p.id, p.esgotado]))
+    expect(esgotados).toEqual({ [semLote.id]: true, [zerado.id]: true, [comEstoque.id]: false, [racao.id]: false, [adicional.id]: false })
+
+    await prismaTest.estoqueItem.create({ data: { produtoId: zerado.id, quantidade: 1 } })
+    expect((await catalogo.listar()).find((p) => p.id === zerado.id)?.esgotado).toBe(false)
+  })
+
   it('a lista informa se há foto sem trazer o base64', async () => {
     await criar.execute({ nome: 'Com foto', categoria: 'Higiene', valorVenda: 10, imagemUrl: JPEG })
     await criar.execute({ nome: 'Sem foto', categoria: 'Higiene', valorVenda: 10 })

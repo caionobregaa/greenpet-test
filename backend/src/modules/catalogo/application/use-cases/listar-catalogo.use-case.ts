@@ -15,6 +15,8 @@ export interface ProdutoCatalogo {
   /** Fim da campanha ativa (ISO); null fora de promoção. */
   promocaoFim: string | null
   imagemUrl: string | null
+  /** Só Acessório sem estoque; nunca a quantidade (specs/catalogo/spec-v3.md). */
+  esgotado: boolean
 }
 
 export class ListarCatalogoUseCase {
@@ -36,6 +38,7 @@ export class ListarCatalogoUseCase {
         promocaoFim: promocao ? promocao.fim.toISOString() : null,
         // `v` muda quando o produto muda: a foto pode ter cache longo sem ficar velha.
         imagemUrl: r.temImagem ? `/api/v1/catalogo/produtos/${r.id}/imagem?v=${r.atualizadoEm.getTime()}` : null,
+        esgotado: r.esgotado === true,
       }
     })
   }

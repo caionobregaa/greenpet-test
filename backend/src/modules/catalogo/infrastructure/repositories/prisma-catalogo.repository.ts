@@ -4,6 +4,8 @@ import { buscarPromocoesAtivas } from '@/modules/promocoes/infrastructure/promoc
 
 // Regra de publicação em specs/catalogo/rules.md
 const CATEGORIA_FORA_DO_CATALOGO = 'Serviço'
+// Só esta categoria mostra esgotado no site (specs/catalogo/spec-v3.md)
+const CATEGORIA_COM_ESGOTADO = 'Acessório'
 
 export class PrismaCatalogoRepository implements ICatalogoRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -13,6 +15,9 @@ export class PrismaCatalogoRepository implements ICatalogoRepository {
     const rows = await this.prisma.$queryRaw<Array<Omit<ProdutoCatalogoRow, 'valorVenda'> & { valorVenda: unknown }>>`
       SELECT id, nome, categoria, especie, marca, "categoriasAdicionais", "valorVenda",
              COALESCE("imagemUrl", '') <> '' AS "temImagem",
+             (categoria = ${CATEGORIA_COM_ESGOTADO}
+              AND COALESCE((SELECT SUM(e.quantidade) FROM estoque_itens e WHERE e."produtoId" = produtos.id), 0) <= 0
+             ) AS "esgotado",
              "updatedAt" AS "atualizadoEm"
       FROM produtos
       WHERE "deletedAt" IS NULL

@@ -62,7 +62,7 @@ export default async function HomePage() {
   const vitrine = produtos ? montarVitrine(produtos, Math.random, novidade) : [];
   // Campanhas ativas (specs/promocoes/spec-v1.md): maior desconto primeiro.
   const promocoes = (produtos ?? [])
-    .filter(emPromocao)
+    .filter((p) => emPromocao(p) && !p.esgotado)
     .sort((a, b) => b.valorOriginal! - b.valorVenda - (a.valorOriginal! - a.valorVenda))
     .slice(0, 8);
 

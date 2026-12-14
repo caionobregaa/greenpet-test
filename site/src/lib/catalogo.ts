@@ -12,6 +12,8 @@ export interface ProdutoCatalogo {
   valorOriginal?: number | null;
   promocaoFim?: string | null;
   imagemUrl: string | null;
+  /** Acessório sem estoque (specs/catalogo/spec-v3.md): aparece cinza e não vai para o carrinho. */
+  esgotado?: boolean;
 }
 
 export interface GrupoCategoria {
@@ -44,6 +46,10 @@ export function agruparPorCategoria(produtos: ProdutoCatalogo[], destaque?: stri
     for (const categoria of categoriasDe(produto)) {
       grupos.set(categoria, [...(grupos.get(categoria) ?? []), produto]);
     }
+  }
+  // Esgotados no fim de cada categoria, mantendo a ordem dos demais (specs/catalogo/spec-v3.md).
+  for (const [categoria, lista] of grupos) {
+    grupos.set(categoria, [...lista.filter((p) => !p.esgotado), ...lista.filter((p) => p.esgotado)]);
   }
   const posicao = (categoria: string) => {
     if (destaque && categoria === destaque) return -1;
@@ -101,8 +107,16 @@ export function montarVitrine(
 ): GrupoCategoria[] {
   return agruparPorCategoria(produtos, destaque).map((grupo) => ({
     categoria: grupo.categoria,
-    produtos: sortearDaCategoria(grupo.produtos, aleatorio),
+    produtos: sortearDisponiveisPrimeiro(grupo.produtos, aleatorio),
   }));
+}
+
+/** Esgotados só completam a faixa quando faltam disponíveis (specs/catalogo/spec-v3.md). */
+function sortearDisponiveisPrimeiro(produtos: ProdutoCatalogo[], aleatorio: () => number): ProdutoCatalogo[] {
+  const disponiveis = sortearDaCategoria(produtos.filter((p) => !p.esgotado), aleatorio);
+  const faltam = LIMITE_VITRINE - disponiveis.length;
+  if (faltam <= 0) return disponiveis;
+  return [...disponiveis, ...sortearDaCategoria(produtos.filter((p) => p.esgotado), aleatorio, faltam)];
 }
 
 function normalizar(texto: string): string {
