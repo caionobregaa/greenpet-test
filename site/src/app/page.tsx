@@ -6,6 +6,7 @@ import { FaixaProdutos } from "@/components/faixa-produtos";
 import { buscarProdutos } from "@/lib/api";
 import { emPromocao, montarVitrine } from "@/lib/catalogo";
 import { LOJA } from "@/lib/loja";
+import { categoriaNovidade } from "@/lib/novidade";
 import { WHATSAPP_CONTATO_URL } from "@/lib/pedido";
 
 const FITA = ["Produtos selecionados", "Farejado e aprovado", "Entrega em toda Manaus", "Entrega grátis acima de R$ 80", "Pedido pelo WhatsApp"];
@@ -57,7 +58,8 @@ function Fita() {
 
 export default async function HomePage() {
   const produtos = await buscarProdutos();
-  const vitrine = produtos ? montarVitrine(produtos) : [];
+  const novidade = categoriaNovidade();
+  const vitrine = produtos ? montarVitrine(produtos, Math.random, novidade) : [];
   // Campanhas ativas (specs/promocoes/spec-v1.md): maior desconto primeiro.
   const promocoes = (produtos ?? [])
     .filter(emPromocao)
@@ -176,7 +178,10 @@ export default async function HomePage() {
             vitrine.map((grupo) => (
               <div key={grupo.categoria} className="mt-12">
                 <div className="flex items-baseline justify-between gap-3 border-b-2 border-vinho pb-2">
-                  <h3 className="titulo text-2xl font-bold text-vinho sm:text-3xl">{grupo.categoria}</h3>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h3 className="titulo text-2xl font-bold text-vinho sm:text-3xl">{grupo.categoria}</h3>
+                    {grupo.categoria === novidade && <span className="etiqueta-fita">Novidade</span>}
+                  </div>
                   <Link
                     href={`/catalogo?categoria=${encodeURIComponent(grupo.categoria)}`}
                     aria-label={`Ver todos os produtos de ${grupo.categoria}`}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CatalogoCliente } from "@/components/catalogo-cliente";
 import { LojaShell, ProdutosIndisponiveis } from "@/components/loja-shell";
 import { buscarProdutos } from "@/lib/api";
+import { categoriaNovidade } from "@/lib/novidade";
 
 export const metadata: Metadata = {
   title: "Catálogo",
@@ -26,7 +27,7 @@ export default async function CatalogoPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
       {produtos ? (
-        <CatalogoCliente produtos={produtos} categoriaInicial={categoria} promocaoInicial={promocoes !== undefined} />
+        <CatalogoCliente produtos={produtos} categoriaInicial={categoria} promocaoInicial={promocoes !== undefined} novidade={categoriaNovidade()} />
       ) : (
         <div className="px-4 py-16">
           <ProdutosIndisponiveis />

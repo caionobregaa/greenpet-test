@@ -34,8 +34,11 @@ export function categoriasDe(produto: Pick<ProdutoCatalogo, "categoria" | "categ
   return produto.categorias?.length ? produto.categorias : [produto.categoria];
 }
 
-/** Categorias da ordem oficial primeiro; qualquer outra vem depois. O produto entra em cada uma das suas categorias. */
-export function agruparPorCategoria(produtos: ProdutoCatalogo[]): GrupoCategoria[] {
+/**
+ * Categorias da ordem oficial primeiro; qualquer outra vem depois. O produto entra em cada uma das suas categorias.
+ * `destaque` (categoria em Novidade, specs/site/spec-v6.md) vai à frente de todas.
+ */
+export function agruparPorCategoria(produtos: ProdutoCatalogo[], destaque?: string | null): GrupoCategoria[] {
   const grupos = new Map<string, ProdutoCatalogo[]>();
   for (const produto of produtos) {
     for (const categoria of categoriasDe(produto)) {
@@ -43,6 +46,7 @@ export function agruparPorCategoria(produtos: ProdutoCatalogo[]): GrupoCategoria
     }
   }
   const posicao = (categoria: string) => {
+    if (destaque && categoria === destaque) return -1;
     const i = ORDEM_CATEGORIAS.indexOf(categoria);
     return i === -1 ? ORDEM_CATEGORIAS.length : i;
   };
@@ -90,8 +94,12 @@ export function sortearDaCategoria(
   return escolhidos;
 }
 
-export function montarVitrine(produtos: ProdutoCatalogo[], aleatorio: () => number = Math.random): GrupoCategoria[] {
-  return agruparPorCategoria(produtos).map((grupo) => ({
+export function montarVitrine(
+  produtos: ProdutoCatalogo[],
+  aleatorio: () => number = Math.random,
+  destaque?: string | null,
+): GrupoCategoria[] {
+  return agruparPorCategoria(produtos, destaque).map((grupo) => ({
     categoria: grupo.categoria,
     produtos: sortearDaCategoria(grupo.produtos, aleatorio),
   }));

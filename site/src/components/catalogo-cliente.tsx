@@ -21,16 +21,27 @@ function Filtro({ ativo, children, onClick }: { ativo: boolean; children: React.
   );
 }
 
+function SeloNovidade() {
+  return (
+    <span className="ml-1 rounded-full bg-rosa px-1.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-vinho">
+      Novidade
+    </span>
+  );
+}
+
 export function CatalogoCliente({
   produtos,
   categoriaInicial,
   promocaoInicial,
+  novidade,
 }: {
   produtos: ProdutoCatalogo[];
   categoriaInicial?: string;
   promocaoInicial?: boolean;
+  /** Categoria em Novidade (specs/site/spec-v6.md), calculada no servidor; null fora da vigência. */
+  novidade?: string | null;
 }) {
-  const categorias = useMemo(() => agruparPorCategoria(produtos).map((g) => g.categoria), [produtos]);
+  const categorias = useMemo(() => agruparPorCategoria(produtos, novidade).map((g) => g.categoria), [produtos, novidade]);
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState(
     categoriaInicial && categorias.includes(categoriaInicial) ? categoriaInicial : "",
@@ -41,10 +52,10 @@ export function CatalogoCliente({
 
   const grupos = useMemo(
     () =>
-      agruparPorCategoria(filtrarProdutos(produtos, { busca, categoria, especie, promocao: promocao && temPromocao }))
+      agruparPorCategoria(filtrarProdutos(produtos, { busca, categoria, especie, promocao: promocao && temPromocao }), novidade)
         // Com categoria escolhida, só a seção dela: o produto não abre a seção das outras categorias que tem.
         .filter((g) => !categoria || g.categoria === categoria),
-    [produtos, busca, categoria, especie, promocao, temPromocao],
+    [produtos, busca, categoria, especie, promocao, temPromocao, novidade],
   );
 
   return (
@@ -64,7 +75,10 @@ export function CatalogoCliente({
           )}
           <Filtro ativo={!categoria} onClick={() => setCategoria("")}>Todas</Filtro>
           {categorias.map((c) => (
-            <Filtro key={c} ativo={categoria === c} onClick={() => setCategoria(c)}>{c}</Filtro>
+            <Filtro key={c} ativo={categoria === c} onClick={() => setCategoria(c)}>
+              {c}
+              {c === novidade && <>{" "}<SeloNovidade /></>}
+            </Filtro>
           ))}
           <span className="mx-1 w-0.5 shrink-0 self-stretch bg-vinho/20" aria-hidden="true" />
           {ESPECIES.map((e) => (
@@ -85,6 +99,7 @@ export function CatalogoCliente({
               <h2 id={`cat-${grupo.categoria}`} className="titulo text-3xl font-bold text-vinho sm:text-4xl">
                 {grupo.categoria}
               </h2>
+              {grupo.categoria === novidade && <span className="etiqueta-fita self-center">Novidade</span>}
               <span className="text-sm text-tinta-suave">
                 {grupo.produtos.length} {grupo.produtos.length === 1 ? "produto" : "produtos"}
               </span>
