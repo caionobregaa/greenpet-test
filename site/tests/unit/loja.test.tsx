@@ -25,6 +25,8 @@ async function preencher(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByLabelText("Ambos"));
   await user.type(screen.getByLabelText("Endereço"), "Rua A, 123");
   await user.click(screen.getByLabelText("PIX"));
+  await user.click(screen.getByLabelText("Amanhã"));
+  await user.click(screen.getByLabelText("Tarde"));
 }
 
 describe("Cartão de produto", () => {
@@ -133,7 +135,7 @@ describe("Envio pelo WhatsApp", () => {
     const user = await abrirCarrinho();
     await user.click(screen.getByRole("button", { name: /Enviar pedido/ }));
     expect(abrirJanela).not.toHaveBeenCalled();
-    for (const erro of ["Informe seu nome", "Informe o telefone com DDD", "Escolha uma opção", "Informe o endereço", "Escolha a forma de pagamento"]) {
+    for (const erro of ["Informe seu nome", "Informe o telefone com DDD", "Escolha uma opção", "Informe o endereço", "Escolha a forma de pagamento", "Escolha o dia da entrega", "Escolha o período"]) {
       expect(screen.getByText(erro)).toBeInTheDocument();
     }
     expect(screen.getByLabelText("Nome do cliente")).toHaveAttribute("aria-invalid", "true");
@@ -170,6 +172,7 @@ describe("Envio pelo WhatsApp", () => {
     expect(texto).toContain("Pet: Ambos");
     expect(texto).toContain("Endereço: Rua A, 123");
     expect(texto).toContain("Pagamento: PIX");
+    expect(texto).toMatch(/Entrega: Amanhã, \S+ \d{2}\/\d{2}, à tarde/);
     expect(JSON.stringify({ ...localStorage })).not.toContain("Maria");
     expect(screen.getByText("Pedido pronto no WhatsApp")).toBeInTheDocument();
     expect(screen.getByText(/Respondemos das 8h às 17h/)).toBeInTheDocument();

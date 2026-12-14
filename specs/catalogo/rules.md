@@ -15,6 +15,7 @@
   - Pet: Cão, Gato ou Ambos
   - Endereço
   - Forma de pagamento: PIX, Dinheiro, Débito, Crédito 1x, Crédito 2x ou Crédito 3x
+  - Preferência de entrega: dia (Hoje, Amanhã ou Outro dia com data) e período (Manhã ou Tarde) — specs/site/spec-v7.md
 - Os dados do cliente vão apenas na mensagem do WhatsApp: não são gravados no servidor nem no navegador
 - O percentual de taxa de cartão não aparece para o cliente
 
@@ -34,6 +35,7 @@ Telefone: (92) 99999-0000
 Pet: Cão
 Endereço: Rua A, 123 - Centro
 Pagamento: PIX
+Entrega: Amanhã, terça 15/12, à tarde
 
 Pode confirmar a disponibilidade?
 ```

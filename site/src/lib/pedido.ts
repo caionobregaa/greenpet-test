@@ -2,12 +2,13 @@ import type { LinhaCarrinho } from "./carrinho";
 import { calcularTotal } from "./carrinho";
 import { formatBRL } from "./format";
 import { LOJA } from "./loja";
+import { descreverEntrega, validarEntrega, type PreferenciaEntrega } from "./entrega";
 
 export const OPCOES_PET = ["Cão", "Gato", "Ambos"];
 // Mesmas opções do recibo (frontend/src/lib/utils/formas-pagamento.ts), sem taxa e sem boleto.
 export const OPCOES_PAGAMENTO = ["PIX", "Dinheiro", "Débito", "Crédito 1x", "Crédito 2x", "Crédito 3x"];
 
-export interface DadosCliente {
+export interface DadosCliente extends PreferenciaEntrega {
   nome: string;
   telefone: string;
   pet: string;
@@ -17,7 +18,16 @@ export interface DadosCliente {
 
 export type ErrosCliente = Partial<Record<keyof DadosCliente, string>>;
 
-export const DADOS_VAZIOS: DadosCliente = { nome: "", telefone: "", pet: "", endereco: "", pagamento: "" };
+export const DADOS_VAZIOS: DadosCliente = {
+  nome: "",
+  telefone: "",
+  pet: "",
+  endereco: "",
+  pagamento: "",
+  entregaDia: "",
+  entregaPeriodo: "",
+  entregaData: "",
+};
 
 /** Máscara de telefone enquanto o cliente digita: (92) 99999-0000. */
 export function mascararTelefone(valor: string): string {
@@ -29,8 +39,8 @@ export function mascararTelefone(valor: string): string {
   return `(${d.slice(0, 2)}) ${d.slice(2, corte)}-${d.slice(corte)}`;
 }
 
-export function validarCliente(dados: DadosCliente): ErrosCliente {
-  const erros: ErrosCliente = {};
+export function validarCliente(dados: DadosCliente, agora: Date = new Date()): ErrosCliente {
+  const erros: ErrosCliente = { ...validarEntrega(dados, agora) };
   const digitos = dados.telefone.replace(/\D/g, "").length;
   if (!dados.nome.trim()) erros.nome = "Informe seu nome";
   if (digitos !== 10 && digitos !== 11) erros.telefone = "Informe o telefone com DDD";
@@ -41,7 +51,7 @@ export function validarCliente(dados: DadosCliente): ErrosCliente {
 }
 
 /** Modelo em specs/catalogo/rules.md. */
-export function montarMensagem(linhas: LinhaCarrinho[], dados: DadosCliente): string {
+export function montarMensagem(linhas: LinhaCarrinho[], dados: DadosCliente, agora: Date = new Date()): string {
   const itens = linhas.map((l) => `${l.quantidade}x ${l.produto.nome} — ${formatBRL(l.subtotal)}`);
   return [
     "Olá! Vim pelo site da BEEZ PET",
@@ -56,6 +66,7 @@ export function montarMensagem(linhas: LinhaCarrinho[], dados: DadosCliente): st
     `Pet: ${dados.pet}`,
     `Endereço: ${dados.endereco.trim()}`,
     `Pagamento: ${dados.pagamento}`,
+    `Entrega: ${descreverEntrega(dados, agora)}`,
     "",
     "Pode confirmar a disponibilidade?",
   ].join("\n");

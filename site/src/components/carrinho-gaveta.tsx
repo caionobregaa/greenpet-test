@@ -15,6 +15,7 @@ import {
   type ErrosCliente,
 } from "@/lib/pedido";
 import { LOJA } from "@/lib/loja";
+import { intervaloOutroDia, manhaIndisponivel, OPCOES_DIA, OPCOES_PERIODO } from "@/lib/entrega";
 import { useCarrinho } from "./carrinho-provider";
 import { FotoProduto, SeletorQuantidade } from "./produto-card";
 import { IconeFechar, IconeWhatsApp } from "./icones";
@@ -38,6 +39,8 @@ function GrupoOpcoes({
   valor,
   erro,
   aoEscolher,
+  indisponiveis = [],
+  children,
 }: {
   legenda: string;
   nome: string;
@@ -45,6 +48,8 @@ function GrupoOpcoes({
   valor: string;
   erro?: string;
   aoEscolher: (opcao: string) => void;
+  indisponiveis?: string[];
+  children?: React.ReactNode;
 }) {
   return (
     <fieldset>
@@ -53,7 +58,7 @@ function GrupoOpcoes({
         {opcoes.map((opcao) => (
           <label
             key={opcao}
-            className={`cursor-pointer rounded-full border-2 px-3.5 py-2 text-sm font-semibold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-vinho ${
+            className={`cursor-pointer rounded-full border-2 px-3.5 py-2 text-sm font-semibold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-vinho has-disabled:cursor-not-allowed has-disabled:opacity-40 ${
               valor === opcao ? "border-vinho bg-vinho text-manteiga" : "border-vinho/30 bg-creme hover:border-vinho"
             }`}
           >
@@ -62,6 +67,7 @@ function GrupoOpcoes({
               name={nome}
               value={opcao}
               checked={valor === opcao}
+              disabled={indisponiveis.includes(opcao)}
               onChange={() => aoEscolher(opcao)}
               className="sr-only"
             />
@@ -70,6 +76,7 @@ function GrupoOpcoes({
         ))}
       </div>
       <Erro id={`erro-${nome}`} texto={erro} />
+      {children}
     </fieldset>
   );
 }
@@ -117,6 +124,20 @@ export function CarrinhoGaveta() {
     limpar();
     setDados(DADOS_VAZIOS);
     fechar();
+  }
+
+  // Preferência de entrega (specs/site/spec-v7.md)
+  const intervalo = intervaloOutroDia();
+  const semManha = manhaIndisponivel(dados.entregaDia);
+
+  function escolherDia(dia: string) {
+    setDados((atuais) => ({
+      ...atuais,
+      entregaDia: dia,
+      entregaData: dia === "Outro dia" ? atuais.entregaData : "",
+      entregaPeriodo: atuais.entregaPeriodo === "Manhã" && manhaIndisponivel(dia) ? "" : atuais.entregaPeriodo,
+    }));
+    setErros((atuais) => ({ ...atuais, entregaDia: undefined, entregaData: undefined }));
   }
 
   const temMedicamento = linhas.some((l) => l.produto.categoria === "Medicamento");
@@ -253,6 +274,46 @@ export function CarrinhoGaveta() {
                   erro={erros.pagamento}
                   aoEscolher={(v) => atualizar("pagamento", v)}
                 />
+                <GrupoOpcoes
+                  legenda="Dia da entrega"
+                  nome="entregaDia"
+                  opcoes={OPCOES_DIA}
+                  valor={dados.entregaDia}
+                  erro={erros.entregaDia}
+                  aoEscolher={escolherDia}
+                >
+                  {dados.entregaDia === "Outro dia" && (
+                    <div className="mt-2">
+                      <label htmlFor="entregaData" className="text-sm font-semibold">Data da entrega</label>
+                      <input
+                        id="entregaData"
+                        type="date"
+                        min={intervalo.min}
+                        max={intervalo.max}
+                        value={dados.entregaData}
+                        onChange={(e) => atualizar("entregaData", e.target.value)}
+                        aria-invalid={!!erros.entregaData}
+                        aria-describedby="erro-entregaData"
+                        className={CAMPO}
+                      />
+                      <Erro id="erro-entregaData" texto={erros.entregaData} />
+                    </div>
+                  )}
+                </GrupoOpcoes>
+                <GrupoOpcoes
+                  legenda="Período"
+                  nome="entregaPeriodo"
+                  opcoes={OPCOES_PERIODO}
+                  valor={dados.entregaPeriodo}
+                  erro={erros.entregaPeriodo}
+                  aoEscolher={(v) => atualizar("entregaPeriodo", v)}
+                  indisponiveis={semManha ? ["Manhã"] : []}
+                >
+                  <p className="mt-1.5 text-xs text-tinta-suave">
+                    {semManha ? "Depois do meio-dia, a entrega de hoje fica para a tarde. " : ""}
+                    É uma preferência: a loja confirma o horário na conversa.
+                  </p>
+                </GrupoOpcoes>
               </div>
             </div>
 

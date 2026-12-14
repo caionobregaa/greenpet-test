@@ -35,7 +35,9 @@ function produto(p: Partial<ProdutoCatalogo> & { id: string }): ProdutoCatalogo 
   return { nome: p.id, categoria: "Ração", especie: null, valorVenda: 10, imagemUrl: null, ...p };
 }
 
-const DADOS = { nome: " Maria Silva ", telefone: "(92) 99999-0000", pet: "Cão", endereco: " Rua A, 123 - Centro ", pagamento: "PIX" };
+const DADOS = { nome: " Maria Silva ", telefone: "(92) 99999-0000", pet: "Cão", endereco: " Rua A, 123 - Centro ", pagamento: "PIX", entregaDia: "Amanhã", entregaPeriodo: "Tarde", entregaData: "" };
+// 14/12/2026 (segunda), 10h em Manaus
+const AGORA = new Date("2026-12-14T10:00:00-04:00");
 
 describe("agruparPorCategoria", () => {
   it("segue a ordem oficial e coloca categoria não prevista depois, sem perder produto", () => {
@@ -236,18 +238,20 @@ describe("pedido", () => {
     expect(mascararTelefone("92999990000123")).toBe("(92) 99999-0000");
   });
 
-  it("aceita os cinco campos válidos", () => {
-    expect(validarCliente(DADOS)).toEqual({});
-    expect(validarCliente({ ...DADOS, telefone: "(92) 3333-4444" })).toEqual({});
+  it("aceita os campos válidos", () => {
+    expect(validarCliente(DADOS, AGORA)).toEqual({});
+    expect(validarCliente({ ...DADOS, telefone: "(92) 3333-4444" }, AGORA)).toEqual({});
   });
 
   it("aponta cada campo inválido", () => {
-    expect(validarCliente({ nome: " ", telefone: "(92) 999", pet: "Peixe", endereco: " ", pagamento: "Boleto" })).toEqual({
+    expect(validarCliente({ nome: " ", telefone: "(92) 999", pet: "Peixe", endereco: " ", pagamento: "Boleto", entregaDia: "", entregaPeriodo: "Noite", entregaData: "" }, AGORA)).toEqual({
       nome: expect.any(String),
       telefone: expect.any(String),
       pet: expect.any(String),
       endereco: expect.any(String),
       pagamento: expect.any(String),
+      entregaDia: expect.any(String),
+      entregaPeriodo: expect.any(String),
     });
   });
 
@@ -256,7 +260,7 @@ describe("pedido", () => {
       produto({ id: "a", nome: "Ração X Cão Adulto 15kg", valorVenda: 189.9 }),
       produto({ id: "b", nome: "Petisco Y", valorVenda: 24.9 }),
     ]);
-    const mensagem = montarMensagem(linhas, DADOS);
+    const mensagem = montarMensagem(linhas, DADOS, AGORA);
     expect(mensagem).toBe(
       [
         "Olá! Vim pelo site da BEEZ PET",
@@ -272,6 +276,7 @@ describe("pedido", () => {
         "Pet: Cão",
         "Endereço: Rua A, 123 - Centro",
         "Pagamento: PIX",
+        "Entrega: Amanhã, terça 15/12, à tarde",
         "",
         "Pode confirmar a disponibilidade?",
       ].join("\n"),

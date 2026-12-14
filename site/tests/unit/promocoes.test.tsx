@@ -54,6 +54,8 @@ describe("cartão em promoção", () => {
     await user.click(screen.getByLabelText("Gato"));
     await user.type(screen.getByLabelText("Endereço"), "Rua B, 1");
     await user.click(screen.getByLabelText("PIX"));
+    await user.click(screen.getByLabelText("Amanhã"));
+    await user.click(screen.getByLabelText("Tarde"));
     await user.click(screen.getByRole("button", { name: /Enviar pedido/ }));
     const texto = new URL(abrir.mock.calls[0][0]).searchParams.get("text")!;
     expect(texto).toContain("2x Ração Golden 10kg — R$ 319,80");
